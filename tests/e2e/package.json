@@ -9,7 +9,7 @@
     "e2e:mock": "playwright test -c playwright.mock.config.ts"
   },
   "dependencies": {
-    "@playwright/test": "^1.58.0"
+    "@playwright/test": "^1.65.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
