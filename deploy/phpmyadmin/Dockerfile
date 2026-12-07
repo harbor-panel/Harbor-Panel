@@ -1,7 +1,7 @@
 # phpMyAdmin voor het panel: de officiele image (versie gepind) met onze configuratie, het single-sign-on-script
 # en het thema "harbor" (gebaseerd op het ingebouwde Bootstrap-thema, zie themes/harbor/README.md).
 # Alles zit in de image, zodat een upgrade van het panel ook dit onderdeel bijwerkt.
-FROM composer:2.10.3 AS composer
+FROM composer:2.11.3 AS composer
 
 FROM phpmyadmin:5.2.3-apache AS base
 # The upstream image ships a compiler and development headers. phpMyAdmin uses the already compiled PHP extensions.
