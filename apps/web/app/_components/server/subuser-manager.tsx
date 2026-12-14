@@ -1,7 +1,7 @@
 "use client";
 import { Mail, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
-import type { Permission, Subuser } from "@panel/api";
+import type { Permission, ServerDetail, Subuser } from "@panel/api";
 import { trpc } from "@/lib/trpc";
 import { permissionLabel, PermissionPicker } from "@/app/_components/permission-picker";
 import { looksLikeEmail, PendingInvites } from "@/app/_components/sharing/pending-invites";
@@ -20,7 +20,8 @@ import { useT } from "@/app/_lib/i18n";
 
 const DEFAULT_PERMS: Permission[] = ["console.read", "console.write", "power", "files.read", "files.write"];
 
-export function SubuserManager({ uuid }: { uuid: string }) {
+/** `owner`: de eigenaar als de kijker dat niet zelf is (een admin). */
+export function SubuserManager({ uuid, owner = null }: { uuid: string; owner?: ServerDetail["owner"] | null }) {
   const list = trpc.subusers.list.useQuery({ uuid });
   const t = useT();
   return (
@@ -30,7 +31,7 @@ export function SubuserManager({ uuid }: { uuid: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t.subusers.listTitle}</CardTitle>
-          <CardDescription>{t.subusers.listText}</CardDescription>
+          <CardDescription>{owner ? t.subusers.listTextAdmin(displayName(owner)) : t.subusers.listText}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {list.error ? (

@@ -49,7 +49,7 @@ const TAB_GROUP: Record<string, ServerTabGroup> = {
   settings: "config",
 };
 
-type ServerTabInput = Pick<ServerDetail, "uuid" | "type" | "isOwner" | "permissions"> & { terminal?: Pick<ServerDetail["terminal"], "enabled">; domainsAllowed?: boolean; network?: Pick<ServerDetail["network"], "role">; content?: ContentKind | null; bedrock?: boolean; players?: boolean; bluemap?: boolean };
+type ServerTabInput = Pick<ServerDetail, "uuid" | "type" | "isOwner" | "permissions"> & { terminal?: Pick<ServerDetail["terminal"], "enabled">; domainsAllowed?: boolean; network?: Pick<ServerDetail["network"], "role">; content?: ContentKind | null; bedrock?: boolean; players?: boolean; bluemap?: boolean; manageUsers?: boolean };
 
 /** Welke onderdelen deze gebruiker op deze server ziet (op basis van type en rechten). Enige bron voor tabbalk en zijbalk. */
 export function serverTabs(server: ServerTabInput): ServerTab[] {
@@ -73,7 +73,7 @@ export function serverTabs(server: ServerTabInput): ServerTab[] {
   if (has("database.manage")) tabs.push({ key: "databases", href: `${base}/databases`, label: l.databases, icon: Database });
   if (has("backup.create") || has("backup.restore")) tabs.push({ key: "backups", href: `${base}/backups`, label: l.backups, icon: Archive });
   if (has("schedule.manage")) tabs.push({ key: "schedules", href: `${base}/schedules`, label: l.schedules, icon: CalendarClock });
-  if (server.isOwner) tabs.push({ key: "users", href: `${base}/users`, label: l.users, icon: Users });
+  if (server.isOwner || server.manageUsers) tabs.push({ key: "users", href: `${base}/users`, label: l.users, icon: Users });
   // Uptime van buitenaf: zien met elke toegang, beheren als eigenaar (de server controleert dat).
   tabs.push({ key: "uptime", href: `${base}/uptime`, label: getT().obs.uptime.tab, icon: Activity });
   tabs.push({ key: "settings", href: `${base}/settings`, label: l.settings, icon: Settings });
@@ -104,15 +104,23 @@ export function serverUuidFromPath(pathname: string): string | null {
   }
 }
 
+/** Gebruikers met toegang beheren: de eigenaar of een volledige admin (admin met geverifieerde TOTP), zoals de API het afdwingt. */
+export function useCanManageUsers(server: Pick<ServerDetail, "isOwner"> | undefined): boolean {
+  const me = trpc.auth.me.useQuery(undefined, { staleTime: 30_000 }).data;
+  return !!server && (server.isOwner || !!(me?.isAdmin && me.totpEnabled && me.totpVerified));
+}
+
 /** Zichtbare onderdelen van deze server voor deze gebruiker (type, rechten, features, plugins/mods). */
 export function useServerTabs(server: ServerDetail | undefined): ServerTab[] {
   const hasFiles = server?.type === "game" && server.permissions.includes("files.read");
   const info = trpc.content.info.useQuery({ uuid: server?.uuid ?? "" }, { enabled: !!server && hasFiles, staleTime: 5 * 60_000, retry: false });
   const features = useFeatures();
+  const manageUsers = useCanManageUsers(server);
   if (!server) return [];
   const game = server.type === "game";
   return serverTabs({
     ...server,
+    manageUsers,
     content: info.data?.supported ? info.data.kind : null,
     bedrock: game && !!bedrockPlatform(server.templateSlug),
     players: game && !!playersPlatform(server.templateSlug),

@@ -144,7 +144,7 @@ Open a server to see its tabs. Which tabs you see depends on the server type and
 | **Statistics** | CPU, memory, disk and network graphs |
 | **Backups** | Create, restore, download and delete backups |
 | **Schedules** | Cron-style tasks: restart, command, backup or shell command |
-| **Users** | Invite subusers with fine-grained permissions (owner only) |
+| **Users** | Invite subusers with fine-grained permissions (owner and admins) |
 | **Settings** | Rename, limits, variables, SFTP details and password, sleep mode, image updates, PHP settings, reinstall, delete |
 
 ### Power controls
@@ -343,7 +343,7 @@ one of:
 | `deploy.read`, `deploy.manage` | Websites: see Git deploys and logs; connect a repository and deploy |
 | `terminal` | Web terminal and SSH shell (implies `files.read` and `files.write`) |
 
-Only the owner manages subusers and can delete the server.
+Only the owner and admins manage subusers and can delete the server.
 
 ### Inviting by e-mail
 

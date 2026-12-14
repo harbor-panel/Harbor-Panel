@@ -7,6 +7,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Me, Permission } from "@panel/api";
 import { ALL_PERMISSIONS } from "@panel/api/schemas";
+import ServerUsersPage from "@/app/(panel)/servers/[uuid]/users/page";
 import { AppShell } from "@/app/_components/app-shell";
 import { groupServerTabs, SERVER_TAB_GROUPS, serverTabActive, serverTabs, serverUuidFromPath } from "@/app/_components/server/server-tabs";
 import { renderWithTrpc, sessionFor } from "./utils";
@@ -15,7 +16,7 @@ const nav = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
   usePathname: () => nav.path,
-  useParams: () => ({}),
+  useParams: () => ({ uuid: nav.path.split("/")[2] }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -107,5 +108,28 @@ describe("zijbalk op een serverpagina", () => {
     expect(within(sb).queryByTestId("server-nav")).toBeNull();
     shell("/servers/new");
     expect(screen.getAllByTestId("sidebar").some((s) => within(s).queryByTestId("server-nav"))).toBe(false);
+  });
+});
+
+describe("gebruikers (subusers) van een server van iemand anders", () => {
+  const admin = { user: { id: 1, discordId: "100000000000000001", name: "beheer", avatarUrl: null }, isAdmin: true, isOwner: false, totpEnabled: true, totpVerified: true } as unknown as Me;
+
+  it("een admin ziet Gebruikers in de zijbalk en kan ze beheren; de tekst noemt de echte eigenaar", async () => {
+    nav.path = `/servers/${CREATIVE}/users`;
+    localStorage.setItem("panel.sidebar.collapsed", "0");
+    renderWithTrpc(<AppShell me={admin}><ServerUsersPage /></AppShell>, { session: sessionFor("admin"), locale: "en" });
+    const navEl = within(screen.getByTestId("sidebar")).getByRole("navigation", { name: "Server sections" });
+    expect((await within(navEl).findByRole("link", { name: "Users" })).getAttribute("href")).toBe(`/servers/${CREATIVE}/users`);
+    expect(await screen.findByText(/is the owner and has every permission/)).toBeTruthy();
+    expect(screen.queryByText(/You're the owner/)).toBeNull();
+    expect(screen.queryByText(/Only the server owner or an administrator/)).toBeNull();
+  });
+
+  it("een admin zonder TOTP, of een subuser met alle rechten, ziet het niet", async () => {
+    nav.path = `/servers/${CREATIVE}/users`;
+    renderWithTrpc(<ServerUsersPage />, { session: sessionFor("admin", { totpEnabled: false, totpVerified: false }), locale: "en" });
+    expect(await screen.findByText(/Only the server owner or an administrator/)).toBeTruthy();
+    expect(serverTabs({ ...fullGame, isOwner: false }).map((t) => t.key)).not.toContain("users");
+    expect(serverTabs({ ...fullGame, isOwner: false, manageUsers: true }).map((t) => t.key)).toContain("users");
   });
 });

@@ -384,7 +384,7 @@ export const nl: Dict = {
     "deploy.manage": { label: "Deploys beheren", hint: "Repository koppelen, instellen en deployen" },
   },
   subusers: {
-    ownerOnly: "Alleen de eigenaar van de server kan gebruikers toevoegen en rechten geven.",
+    ownerOnly: "Alleen de eigenaar van de server of een beheerder kan gebruikers toevoegen en rechten geven.",
     addTitle: "Gebruiker toevoegen",
     addText: "Vul een Discord-ID in, of de naam van iemand die al eens heeft ingelogd. Een onbekend Discord-ID krijgt een account dat actief wordt bij de eerste login.",
     who: "Discord-ID of naam",
@@ -392,6 +392,7 @@ export const nl: Dict = {
     add: "Toevoegen",
     listTitle: "Gebruikers met toegang",
     listText: "Jij bent de eigenaar en hebt alle rechten. Beheerders kunnen ook altijd bij de server.",
+    listTextAdmin: (owner: string) => `${owner} is de eigenaar en heeft alle rechten. Jij beheert dit als beheerder.`,
     none: "Nog niemand anders heeft toegang.",
     notSignedIn: "nog niet ingelogd · ",
     added: (date) => `toegevoegd ${date}`,

@@ -385,7 +385,7 @@ export const en = {
     "deploy.manage": { label: "Manage deploys", hint: "Connect a repository, change settings and deploy" },
   },
   subusers: {
-    ownerOnly: "Only the server owner can add users and grant permissions.",
+    ownerOnly: "Only the server owner or an administrator can add users and grant permissions.",
     addTitle: "Add user",
     addText: "Enter a Discord ID, or the name of someone who has signed in before. An unknown Discord ID gets an account that becomes active on first sign-in.",
     who: "Discord ID or name",
@@ -393,6 +393,7 @@ export const en = {
     add: "Add",
     listTitle: "Users with access",
     listText: "You're the owner and have every permission. Administrators can always access the server too.",
+    listTextAdmin: (owner: string) => `${owner} is the owner and has every permission. You manage this as an administrator.`,
     none: "Nobody else has access yet.",
     notSignedIn: "not signed in yet · ",
     added: (date: string) => `added ${date}`,
