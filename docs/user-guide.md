@@ -35,6 +35,7 @@ panel has its own domains.
 The sidebar (on a phone: the menu button at the top left) has three groups:
 
 - **Services**: **My servers** (game servers and websites), and when available **Status pages**, **phpMyAdmin** and **Mail**.
+  Admins can switch **My servers** to every server of the panel with **Show all servers**.
 - **Usage and billing**: **Usage**, and when your panel uses them **Plans** and **Billing**.
 - **Account and API**: **Account** (profile, 2FA, passkeys, sessions, notifications, push) and **API** (API keys and the REST API).
 

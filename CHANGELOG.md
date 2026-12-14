@@ -6,6 +6,11 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- **My servers** has a button **Show all servers** for admins, to see every server of the panel with its owner. The choice is
+  remembered in the browser.
+
 ### Fixed
 
 - Admins see **Users** (subusers) on every server, also when someone else owns it. The panel already allowed it, but hid the page.

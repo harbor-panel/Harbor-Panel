@@ -40,14 +40,43 @@ describe("overzicht", () => {
   });
 });
 
-describe("overzicht: Panel toont alleen eigen servers, ook voor admins", () => {
+describe("overzicht: standaard je eigen servers, met een knop voor alle servers (alleen admins)", () => {
   afterEach(() => localStorage.clear());
-  it("geen schakelaar naar alle servers; nooit servers.list met all", async () => {
-    const { calls } = renderWithTrpc(<OverviewPage />, admin);
+  const cards = () => screen.getByTestId("server-list").children.length;
+
+  it("admin wisselt naar alle servers (met eigenaar) en terug; de keuze wordt onthouden", async () => {
+    renderWithTrpc(<OverviewPage />, admin);
     await screen.findByTestId("server-list");
-    expect(screen.queryByTestId("server-scope")).toBeNull();
-    expect(screen.queryByRole("button", { name: "All servers" })).toBeNull();
-    expect(calls.some((c) => c.includes("servers.list"))).toBe(true);
+    expect(screen.getByRole("heading", { level: 1, name: "My servers" })).toBeTruthy();
+    const own = cards();
+    fireEvent.click(await screen.findByRole("button", { name: "Show all servers" }));
+    expect(screen.getByRole("heading", { level: 1, name: "All servers" })).toBeTruthy();
+    await waitFor(() => expect(cards()).toBeGreaterThan(own));
+    expect(screen.getByText("Creative")).toBeTruthy();
+    expect(screen.getAllByTestId("card-owner").length).toBe(cards());
+    cleanup();
+
+    renderWithTrpc(<OverviewPage />, admin);
+    const back = await screen.findByRole("button", { name: "Show my servers" });
+    await waitFor(() => expect(cards()).toBeGreaterThan(own));
+    fireEvent.click(back);
+    await waitFor(() => expect(cards()).toBe(own));
+    expect(localStorage.getItem("panel.overview.all")).toBeNull();
+  });
+
+  it("geen knop voor een gewone gebruiker of een admin zonder TOTP, ook niet met een onthouden keuze", async () => {
+    localStorage.setItem("panel.overview.all", "1");
+    renderWithTrpc(<OverviewPage />, user);
+    await screen.findByTestId("server-list");
+    await screen.findByRole("link", { name: /New server/ });
+    expect(screen.queryByTestId("toggle-all-servers")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "My servers" })).toBeTruthy();
+    expect(screen.queryByText(/not an admin|NOT_ADMIN/i)).toBeNull();
+    cleanup();
+    renderWithTrpc(<OverviewPage />, { session: sessionFor("admin", { totpEnabled: false, totpVerified: false }), locale: "en" });
+    await screen.findByTestId("server-list");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId("toggle-all-servers")).toBeNull();
   });
 });
 

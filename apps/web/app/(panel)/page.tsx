@@ -1,6 +1,7 @@
 "use client";
-import { Plus, Server } from "lucide-react";
+import { Plus, Server, User, Users } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { QuotaMeters } from "@/app/_components/quota/quota-meters";
 import { Button } from "@/app/_components/ui/button";
@@ -16,16 +17,46 @@ import { useT } from "@/app/_lib/i18n";
 import { useLiveInterval } from "@/app/_lib/realtime/provider";
 import { canCreateMinecraft } from "@/app/_components/onboarding/wizard-state";
 
-/** Panel-overzicht: alleen je eigen servers en websites (en gedeelde), ook voor admins; alle servers staan in Beheer > Servers. */
+/** Onthouden keuze "alle servers" (per browser). */
+const ALL_KEY = "panel.overview.all";
+
+function readAll(): boolean {
+  try {
+    return localStorage.getItem(ALL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveAll(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(ALL_KEY, "1");
+    else localStorage.removeItem(ALL_KEY);
+  } catch {
+    // zonder opslag geldt de keuze alleen voor dit bezoek
+  }
+}
+
+/**
+ * Panel-overzicht: je eigen servers en websites (en gedeelde). Een volledige admin (TOTP geverifieerd) kan met een knop
+ * naar alle servers van het panel wisselen; beheren gebeurt in Beheer > Servers.
+ */
 export default function OverviewPage() {
   const t = useT();
-  useDocumentTitle(t.overview.title);
   // Status komt live binnen (realtime-kanaal); polling alleen als vangnet of zonder verbinding.
   const listEvery = useLiveInterval(10_000, 60_000);
   const sparkEvery = useLiveInterval(60_000, false);
-  const servers = trpc.servers.list.useQuery(undefined, { refetchInterval: listEvery, placeholderData: (prev) => prev });
-  const quota = trpc.account.quota.useQuery(undefined, { retry: false });
   const me = trpc.auth.me.useQuery(undefined, { staleTime: 30_000 });
+  const fullAdmin = !!(me.data?.isAdmin && me.data.totpEnabled && me.data.totpVerified);
+  // Eerst je eigen servers (zo rendert de server ook), daarna de onthouden keuze.
+  const [wantAll, setWantAll] = useState(false);
+  useEffect(() => setWantAll(readAll()), []);
+  const all = fullAdmin && wantAll;
+  const toggleAll = () => (setWantAll(!all), saveAll(!all));
+  const title = all ? t.overview.allTitle : t.overview.title;
+  useDocumentTitle(title);
+  const servers = trpc.servers.list.useQuery(all ? { all: true } : undefined, { refetchInterval: listEvery, placeholderData: (prev) => prev });
+  const quota = trpc.account.quota.useQuery(undefined, { retry: false });
   const canWizard = !!me.data && !quota.isPending && canCreateMinecraft(me.data, quota.data);
   const list = servers.data ?? [];
   const online = list.filter((s) => s.status === "online").length;
@@ -36,15 +67,24 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader
-        title={t.overview.title}
+        title={title}
         description={servers.data ? t.overview.summary(list.length, online) : t.overview.fallback}
         actions={
-          canWizard ? (
-            <Button asChild data-tour="new-server">
-              <Link href="/servers/new" data-testid="new-server">
-                <Plus /> {t.swz.open}
-              </Link>
-            </Button>
+          canWizard || fullAdmin ? (
+            <>
+              {fullAdmin && (
+                <Button variant="outline" onClick={toggleAll} data-testid="toggle-all-servers">
+                  {all ? <User /> : <Users />} {all ? t.overview.showMine : t.overview.showAll}
+                </Button>
+              )}
+              {canWizard && (
+                <Button asChild data-tour="new-server">
+                  <Link href="/servers/new" data-testid="new-server">
+                    <Plus /> {t.swz.open}
+                  </Link>
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -64,14 +104,14 @@ export default function OverviewPage() {
         </div>
       ) : list.length === 0 ? (
         <Card data-testid="no-servers">
-          <EmptyState icon={Server} title={t.overview.emptyTitle}>
-            {quota.data ? t.quota.emptyHint : t.overview.emptyText}
+          <EmptyState icon={Server} title={all ? t.overview.allEmpty : t.overview.emptyTitle}>
+            {all ? null : quota.data ? t.quota.emptyHint : t.overview.emptyText}
           </EmptyState>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="server-list">
           {list.map((s) => (
-            <ServerCard key={s.uuid} server={s} sparkline={sparks.data?.[s.uuid]} />
+            <ServerCard key={s.uuid} server={s} sparkline={sparks.data?.[s.uuid]} showOwner={all} lazyStats={all} />
           ))}
         </div>
       )}
