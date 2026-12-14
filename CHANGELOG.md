@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-14
+
 ### Added
 
 - Minecraft servers with sleep mode show "is starting up" in the server list while they start, until the server answers by
@@ -16,6 +18,7 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 - Admin > Servers > a server is split into submenus in the sidebar (tabs on mobile) instead of one long list. Admins also see
   these submenus in the sidebar of the normal server page.
+- Dependencies updated, including Next.js 16.5, tRPC, the webmail editor, DOMPurify and the PostgreSQL client.
 
 ## [0.15.0] - 2026-12-14
 
