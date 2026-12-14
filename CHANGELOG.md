@@ -6,6 +6,11 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- Admins can set the sleeping message per server (Admin > Servers > a server). Without one, the server uses the message from
+  Admin > Settings.
+
 ## [0.14.1] - 2026-12-03
 
 ### Fixed

@@ -53,6 +53,9 @@ Enable it per server under **Settings** and choose the idle time (1 to 1440 minu
    asks the player to reconnect in a minute. Only a real login with a valid player name wakes the server (a status ping does not), and
    wake-ups are rate limited per IP and per server.
 
+The message below the server name is set for all servers under **Admin > Settings**. An admin can override it for one server on its
+page under **Admin > Servers**; an empty field means the general message again.
+
 Stopping a server by hand means off: it does not wake up on its own. Sleep mode needs a template that supports it (Paper, Folia, Fabric).
 
 ## Plugins, mods and modpacks
