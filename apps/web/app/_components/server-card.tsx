@@ -42,6 +42,7 @@ const STATUS_TONE: Record<ServerSummary["status"], string> = {
  */
 export function ServerCard({ server, sparkline, showOwner = false, lazyStats = false }: { server: ServerSummary; sparkline?: StatsSparkline; showOwner?: boolean; lazyStats?: boolean }) {
   const t = useT();
+  const me = trpc.auth.me.useQuery(undefined, { staleTime: 30_000 });
   const running = isRunning(server.status);
   const [viewRef, inView] = useInView<HTMLDivElement>(lazyStats);
   const fetchStats = running && inView;
@@ -101,8 +102,8 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
               <Clock /> {t.activation.pendingDomains(server.pendingDomains!.length)}
             </Badge>
           )}
-          {/* Laatste bereikbaarheidstest: poorten dicht van buitenaf (niet blokkerend, uitleg op de serverpagina). */}
-          {(server.closedPorts?.length ?? 0) > 0 && (
+          {/* Laatste bereikbaarheidstest: poorten dicht van buitenaf (niet blokkerend, uitleg op de serverpagina). Alleen voor beheerders. */}
+          {me.data?.isAdmin && (server.closedPorts?.length ?? 0) > 0 && (
             <Badge variant="warning" title={server.closedPorts!.join(", ")} data-testid="closed-ports-badge">
               <Unplug /> {t.portCheck.badge(server.closedPorts!.length)}
             </Badge>

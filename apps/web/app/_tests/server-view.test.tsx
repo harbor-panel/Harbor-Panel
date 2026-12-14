@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ServerDetail } from "@panel/api";
 import { classifyLogLine } from "@/app/_components/log-viewer";
 import { trpc } from "@/lib/trpc";
+import { ServerCard } from "@/app/_components/server-card";
 import { RenameCard, ReinstallCard, VariablesCard } from "@/app/_components/server/server-settings";
 import { ServerView } from "@/app/_components/server/server-view";
 import { renderWithTrpc, sessionFor } from "./utils";
@@ -55,6 +56,27 @@ describe("ServerView", () => {
     expect(screen.getByRole("button", { name: /Volgen/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Weergave wissen" }));
     expect(lines.textContent).toMatch(/Geen regels/);
+  });
+
+  it("bereikbaarheid van de poorten: alleen voor beheerders (blok op de serverpagina en badge op de kaart)", async () => {
+    const server = { ...(await loadServer(GAME)), closedPorts: ["25565/TCP"] };
+    const ui = (
+      <>
+        <ServerView server={server} />
+        <ServerCard server={server} />
+      </>
+    );
+    renderWithTrpc(ui, { session: sessionFor("admin"), locale: "en" });
+    expect(await screen.findByText("Reachability")).toBeTruthy();
+    expect(screen.getByTestId("closed-ports-badge").textContent).toContain("1 port closed");
+    cleanup();
+
+    const { calls } = renderWithTrpc(ui, { session: sessionFor("user"), locale: "en" });
+    await waitFor(() => expect(calls.join(",")).toContain("auth.me"));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByText("Reachability")).toBeNull();
+    expect(screen.queryByTestId("closed-ports-badge")).toBeNull();
+    expect(calls.join(",")).not.toContain("servers.portCheck");
   });
 
   it("game-server: console met invoerregel", async () => {

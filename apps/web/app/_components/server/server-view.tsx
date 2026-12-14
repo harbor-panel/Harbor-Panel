@@ -153,7 +153,8 @@ export function ServerView({ server }: { server: ServerDetail }) {
           </dl>
         </CardContent>
       </Card>
-      {server.type === "game" && server.allocations.length > 0 && <ServerPortCheckCard uuid={server.uuid} />}
+      {/* Alleen voor beheerders: een gewone gebruiker kan niets aan de router of firewall van de node doen. */}
+      {me.data?.isAdmin && server.type === "game" && server.allocations.length > 0 && <ServerPortCheckCard uuid={server.uuid} />}
     </div>
   );
 }
