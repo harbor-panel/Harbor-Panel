@@ -44,6 +44,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+          check-latest: true # nieuwste patch, niet de versie die toevallig op de runner staat
           cache-dependency-path: daemon/go.sum
 
       - run: pnpm install --frozen-lockfile --reporter=silent

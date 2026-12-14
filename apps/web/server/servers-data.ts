@@ -81,7 +81,7 @@ export async function fetchServerByUuid(uuid: string): Promise<ServerBundle | nu
 }
 
 export const autoRestartOf = (s: ServerBundle["server"]) => ({ enabled: s.autoRestart, max: s.autoRestartMax });
-export const sleepOf = (s: ServerBundle["server"]) => ({ enabled: s.sleepEnabled, idleMinutes: s.sleepIdleMinutes, name: s.name });
+export const sleepOf = (s: ServerBundle["server"]) => ({ enabled: s.sleepEnabled, idleMinutes: s.sleepIdleMinutes, name: s.name, promo: s.sleepPromo });
 
 export function limitsOf(s: ServerBundle["server"]) {
   return { cpuPct: s.cpuPct, ramMb: s.ramMb, swapMb: s.swapMb, diskMb: s.diskMb };
@@ -163,7 +163,7 @@ export function toDetail(
     node: { id: b.node.id, name: b.node.name, fqdn: b.node.fqdn, supportsDomains: b.node.supportsDomains },
     sftp: { host: b.node.fqdn, port: b.node.sftpPort, username: sftpUsername(viewer.name, viewer.discordId, b.server.uuid) },
     domainsAllowed: b.server.type === "web" || (b.server.domainsAllowed && b.node.supportsDomains),
-    sleep: { supported: templateSleepCapable(b.template), enabled: b.server.sleepEnabled, idleMinutes: b.server.sleepIdleMinutes },
+    sleep: { supported: templateSleepCapable(b.template), enabled: b.server.sleepEnabled, idleMinutes: b.server.sleepIdleMinutes, message: b.server.sleepPromo },
     network: network ?? { role: "none", members: [], proxy: null, connectAddress: null, forcedHosts: [], forcedHostSuggestions: [] },
     terminal: { enabled: terminalGlobal && b.server.terminalAllowed && !b.server.suspendedAt, serverAllowed: b.server.terminalAllowed, globalEnabled: terminalGlobal },
     installedAt: live?.installedAt !== undefined ? live.installedAt : b.server.installedAt,

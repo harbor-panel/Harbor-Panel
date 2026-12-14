@@ -7,6 +7,7 @@ import { DiscordId, Limits } from "@panel/api/schemas";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { AdminError, Field } from "@/app/_components/admin/nodes";
+import { MotdPreview } from "@/app/_components/admin/settings";
 import { QueryError } from "@/app/_components/query-error";
 import { Badge } from "@/app/_components/ui/badge";
 import { Button } from "@/app/_components/ui/button";
@@ -526,6 +527,50 @@ export function TemplateSection({ uuid, type, currentName }: { uuid: string; typ
               {s2.templateChange}
             </Button>
           ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Eigen slaapbericht (tweede MOTD-regel) van deze server; leeg = de algemene instelling. */
+export function SleepMessageCard({ server }: { server: ServerDetail }) {
+  const t = useT();
+  const d = t.admin2.server;
+  const g = t.admin2.settings;
+  const utils = trpc.useUtils();
+  const [message, setMessage] = useState(server.sleep.message ?? "");
+  const settings = trpc.admin.settings.get.useQuery(undefined, { enabled: server.sleep.supported });
+  const save = trpc.admin.servers.setSleepMessage.useMutation({ onSuccess: () => utils.servers.get.invalidate({ uuid: server.uuid }) });
+  if (!server.sleep.supported) return null;
+  return (
+    <Card data-testid="sleep-message-card">
+      <CardHeader>
+        <CardTitle className="text-base">{d.sleepMessageTitle}</CardTitle>
+        <CardDescription>{d.sleepMessageText}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate({ uuid: server.uuid, message: message.trim() || null });
+          }}
+        >
+          <Field id="sleep-message" label={d.sleepMessageLabel} hint={d.sleepMessageHint}>
+            <Input id="sleep-message" value={message} maxLength={120} onChange={(e) => (setMessage(e.target.value), save.reset())} />
+          </Field>
+          <MotdPreview promo={message.trim() || settings.data?.sleepMotd.promo || ""} title={g.motdPreview} sleeping={g.motdSleeping} name={server.name} />
+          {!server.sleep.enabled && <p className="text-xs text-muted-foreground">{d.sleepMessageOff}</p>}
+          {save.error && <AdminError error={save.error} />}
+          {save.isSuccess && (
+            <p className="text-sm text-success" role="status">
+              {d.sleepMessageSaved}
+            </p>
+          )}
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending && <Spinner />} {d.sleepMessageSave}
+          </Button>
+        </form>
       </CardContent>
     </Card>
   );

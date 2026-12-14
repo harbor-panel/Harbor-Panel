@@ -186,7 +186,7 @@ export function SettingsAdmin() {
 }
 
 /** Voorbeeld van de serverlijst-regel van een slapende server, met Minecraft-kleuren. */
-export function MotdPreview({ promo, title, sleeping }: { promo: string; title: string; sleeping: string }) {
+export function MotdPreview({ promo, title, sleeping, name = "Survival" }: { promo: string; title: string; sleeping: string; name?: string }) {
   const spans = parseMcCodes(promo.trim() || "&e⚡ &fJoin to wake it up &8• &7Hosted on &b&lHarbor Panel");
   return (
     <div className="space-y-1.5" data-testid="motd-preview">
@@ -197,7 +197,7 @@ export function MotdPreview({ promo, title, sleeping }: { promo: string; title: 
         <div className="min-w-0">
           <div>
             <span style={{ color: "#a99bff" }}>☾ </span>
-            <span className="font-bold" style={{ color: "#a99bff" }}>Survival</span>
+            <span className="font-bold" style={{ color: "#a99bff" }}>{name}</span>
             <span style={{ color: "#aaaaaa" }}> {sleeping}</span>
           </div>
           <div data-testid="motd-line2">

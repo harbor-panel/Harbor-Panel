@@ -618,7 +618,7 @@ export function createMock(): Implementation {
           ...clone(base), uuid, shortId: uuid.slice(0, 8), name: input.name, ownerId: u, owner: user(u), status: "installing" as const, limits: { ...input.limits, swapMb: 0 },
           templateName: full.name, templateSlug: full.slug, allocations: allocs, primaryAddress: allocs[0] ? `${allocs[0].ip}:${allocs[0].port}` : null,
           variables: full.variables.map((v) => ({ ...v, value: input.variables[v.key] ?? v.default })),
-          sleep: { supported: ["paper", "folia", "fabric"].includes(full.slug), enabled: false, idleMinutes: 10 },
+          sleep: { supported: ["paper", "folia", "fabric"].includes(full.slug), enabled: false, idleMinutes: 10, message: null },
         };
         db.servers.push(x);
         finishInstall(x);
@@ -1315,7 +1315,7 @@ export function createMock(): Implementation {
             node: { id: 1, name: "node1", fqdn: "node1.test", supportsDomains: true }, sftp: { host: "node1.test", port: 2022, username: `${owner.name ?? owner.discordId}.${uuid.slice(0, 8)}` },
             suspended: null, network: { role: "none" as const, members: [], proxy: null, connectAddress: null, forcedHosts: [], forcedHostSuggestions: [] },
             domainsAllowed: t.type === "web",
-            sleep: { supported: t.slug === "paper", enabled: false, idleMinutes: 10 },
+            sleep: { supported: t.slug === "paper", enabled: false, idleMinutes: 10, message: null },
             imageUpdate: { policy: null, effectivePolicy: db.settings.imageUpdates.defaultPolicy, available: false, reinstallRequired: false, checkedAt: null },
             installedAt: null, createdAt: new Date(),
           };
@@ -1336,6 +1336,7 @@ export function createMock(): Implementation {
         transferStatus: () => null,
         setDomainsAllowed: ({ input }) => (((srv(input.uuid) as { domainsAllowed?: boolean }).domainsAllowed = input.allowed), ok),
         setTerminalAllowed: ({ input }) => (srv(input.uuid), input.allowed ? db.terminalDisabled.delete(input.uuid) : db.terminalDisabled.add(input.uuid), ok),
+        setSleepMessage: ({ input }) => ((srv(input.uuid).sleep = { ...srv(input.uuid).sleep, message: input.message?.trim() || null }), ok),
         setSuspended: ({ input }) => {
           const x = srv(input.uuid);
           (x as { suspended: s.ServerSummary["suspended"] }).suspended = input.suspended ? { reason: input.reason, at: new Date() } : null;
