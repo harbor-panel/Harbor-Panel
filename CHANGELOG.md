@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-14
+
 ### Changed
 
 - UPnP: the port of a game server is only open while the server runs or sleeps. A Minecraft server behind a proxy on the same
