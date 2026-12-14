@@ -1521,6 +1521,8 @@ export const contract = {
       setDomainsAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
       /** Webterminal/SSH-shell voor deze server toestaan (standaard aan; globaal: settings.terminalEnabled). */
       setTerminalAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
+      /** Eigen slaapbericht (tweede MOTD-regel) van deze server; null of leeg = de globale instelling (settings.sleepMotd). */
+      setSleepMessage: mutation("admin", server.extend({ message: s.SleepMessage.nullable() }), s.Ok),
       setSuspended: mutation("admin", server.extend({ suspended: z.boolean(), reason: z.string().max(500).nullable().default(null) }), s.Ok),
       /** Andere template (zelfde type). Variabelen die de nieuwe template ook kent blijven; reinstall=true draait het install-script. */
       changeTemplate: mutation("admin", server.extend({ templateId: s.Id, reinstall: z.boolean().default(false) }), s.Ok),

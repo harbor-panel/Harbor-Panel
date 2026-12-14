@@ -411,6 +411,8 @@ export const servers = pgTable("servers", {
   diskMb: integer("disk_mb").notNull(),
   sleepEnabled: boolean("sleep_enabled").notNull().default(false),
   sleepIdleMinutes: integer("sleep_idle_minutes").notNull().default(10),
+  /** Eigen tekst (tweede MOTD-regel, `&`-codes) terwijl de server slaapt; null = de globale instelling. */
+  sleepPromo: text("sleep_promo"),
   /** Beleid voor image-updates: null = globale standaard, anders auto | notify | off. */
   imageUpdatePolicy: text("image_update_policy"),
   /** Laatste melding van de daemon: draaiende container gebruikt een oudere image. */

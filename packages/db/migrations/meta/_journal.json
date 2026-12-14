@@ -463,6 +463,13 @@
       "when": 1796061843321,
       "tag": "0065_long_marrow",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797237312233,
+      "tag": "0066_flowery_forge",
+      "breakpoints": true
     }
   ]
 }

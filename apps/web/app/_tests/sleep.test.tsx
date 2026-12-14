@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ServerDetail, ServerSummary } from "@panel/api";
 import { ServerCard } from "@/app/_components/server-card";
+import { SleepMessageCard } from "@/app/_components/admin/server-manage";
 import { SleepCard } from "@/app/_components/server/server-settings";
 import { ServerView } from "@/app/_components/server/server-view";
 import { StatusBadge } from "@/app/_components/status-badge";
@@ -52,6 +53,22 @@ describe("slaapstand", () => {
     fireEvent.click(screen.getByRole("switch"));
     fireEvent.click(screen.getByRole("button", { name: /Save sleep mode/ }));
     await waitFor(() => expect(inputs(bodies, "servers.updateSleep")[1]).toEqual({ uuid: GAME, enabled: false, idleMinutes: 30 }));
+  });
+
+  it("admin: eigen slaapbericht met voorbeeld, leeg = null", async () => {
+    const { bodies } = renderWithTrpc(<SleepMessageCard server={await loadServer(GAME)} />, en);
+    const field = screen.getByLabelText("Message");
+    fireEvent.change(field, { target: { value: "&cBack soon" } });
+    expect(screen.getByTestId("motd-line2").textContent).toBe("Back soon");
+    fireEvent.click(screen.getByRole("button", { name: "Save message" }));
+    expect(await screen.findByText("Sleeping message saved.")).toBeTruthy();
+    expect(inputs(bodies, "admin.servers.setSleepMessage")[0]).toEqual({ uuid: GAME, message: "&cBack soon" });
+    fireEvent.change(field, { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save message" }));
+    await waitFor(() => expect(inputs(bodies, "admin.servers.setSleepMessage")[1]).toEqual({ uuid: GAME, message: null }));
+    cleanup();
+    renderWithTrpc(<SleepMessageCard server={await loadServer(SITE)} />, en);
+    expect(screen.queryByTestId("sleep-message-card")).toBeNull();
   });
 
   it("niet getoond zonder ondersteuning", async () => {
