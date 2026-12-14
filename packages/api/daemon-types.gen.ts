@@ -4056,7 +4056,8 @@ export interface components {
              *     (status `sleeping`) en luistert hij zelf op die ip:poort: een status-ping krijgt `motd`,
              *     een login-poging start de server en krijgt een disconnect met `kick_message`. Een
              *     handmatige stop zet de server op `offline` (niet slapen); een handmatige start of een
-             *     verbindingspoging maakt hem wakker.
+             *     verbindingspoging maakt hem wakker. Tijdens het opstarten antwoordt de daemon met
+             *     "is starting up" (hoogstens 30 minuten), tot de server zelf op een status-ping antwoordt.
              */
             sleep?: {
                 idle_minutes: number;

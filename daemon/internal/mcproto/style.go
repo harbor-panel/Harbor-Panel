@@ -20,6 +20,8 @@ import (
 const (
 	// DefaultPromo is de standaard tweede regel.
 	DefaultPromo = "&e⚡ &fJoin to wake it up &8• &7Hosted on &b&lHarbor Panel"
+	// StartingPromo is de tweede regel terwijl de server opstart.
+	StartingPromo = "&fAlmost ready &8• &7You can join in a moment"
 	// DefaultMax is het aantal plaatsen als server.properties er geen noemt.
 	DefaultMax = 20
 	// MaxIconBytes is de grootste server-icon.png die we gebruiken.
@@ -40,6 +42,8 @@ type StyleOpts struct {
 	Dir   string // servermap (server-icon.png, server.properties); leeg = niets lezen
 	// LogoFallback: toon het Harbor-logo als de server geen eigen icoon heeft.
 	LogoFallback bool
+	// Starting: de server start op in plaats van te slapen (Promo telt dan niet mee).
+	Starting bool
 }
 
 // Style is het vooraf opgebouwde antwoord.
@@ -48,6 +52,8 @@ type Style struct {
 	Kick        json.RawMessage
 	Favicon     string
 	Max         int
+	// Hint staat in de spelerslijst.
+	Hint string
 }
 
 // NewStyle bouwt de opmaak; fouten bij het lezen van bestanden worden genegeerd (standaardwaarden).
@@ -60,11 +66,20 @@ func NewStyle(o StyleOpts) *Style {
 	if promo == "" {
 		promo = DefaultPromo
 	}
-	st := &Style{Max: DefaultMax}
+	st := &Style{Max: DefaultMax, Hint: "§7Join to start the server"}
 	extra := []any{
 		comp("☾ ", accent, false),
 		comp(name, accent, true),
 		comp(" is sleeping\n", "gray", false),
+	}
+	if o.Starting {
+		st.Hint = "§7The server is starting up"
+		promo = StartingPromo
+		extra = []any{
+			comp("⚡ ", "yellow", false),
+			comp(name, accent, true),
+			comp(" is starting up\n", "gray", false),
+		}
 	}
 	extra = append(extra, ParseCodes(promo)...)
 	st.Description, _ = json.Marshal(map[string]any{"text": "", "extra": extra})
@@ -92,7 +107,7 @@ func (s *Style) apply(st *Status) {
 	st.Description = s.Description
 	st.Favicon = s.Favicon
 	st.Players.Max = s.Max
-	st.Players.Sample = []Sample{{Name: "§7Join to start the server", ID: "00000000-0000-0000-0000-000000000000"}}
+	st.Players.Sample = []Sample{{Name: s.Hint, ID: "00000000-0000-0000-0000-000000000000"}}
 }
 
 func comp(text, color string, bold bool) map[string]any {

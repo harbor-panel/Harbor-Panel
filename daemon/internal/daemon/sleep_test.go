@@ -146,6 +146,11 @@ func TestSleepMode(t *testing.T) {
 	h.waitState(u1, "offline", 2*time.Second)
 }
 
+func running(cli *client.Client, uuid string) bool {
+	i, err := cli.ContainerInspect(context.Background(), "panel-"+uuid, client.ContainerInspectOptions{})
+	return err == nil && i.Container.State.Running
+}
+
 // TestRealDockerSleep: poort vrijgeven tussen container en listener met echte docker-proxy.
 func TestRealDockerSleep(t *testing.T) {
 	if os.Getenv("PANEL_SKIP_DOCKER_TESTS") == "1" {
@@ -180,7 +185,7 @@ func TestRealDockerSleep(t *testing.T) {
 	port := freePort(t)
 	sp := map[string]any{
 		"uuid": u, "type": "game", "image": "alpine:3.20",
-		"startup": "echo ready; exec sleep 600", "stop": map[string]string{"type": "signal", "value": "SIGTERM"},
+		"startup": "sleep 8; echo ready; exec sleep 600", "stop": map[string]string{"type": "signal", "value": "SIGTERM"},
 		"ready_pattern": "^ready$", "environment": map[string]string{},
 		"limits":       map[string]any{"cpu_pct": 50, "memory_mb": 64, "swap_mb": 0, "disk_mb": 0},
 		"allocations":  []map[string]any{{"ip": "127.0.0.1", "port": port, "primary": true}},
@@ -198,7 +203,25 @@ func TestRealDockerSleep(t *testing.T) {
 	if msg := mcLogin(t, addr); !strings.Contains(msg, "starting") {
 		t.Fatal(msg)
 	}
+	// Tijdens het opstarten antwoordt de daemon in de container, ook na een herstart van de daemon.
+	starting := func() bool {
+		st, err := mcproto.PingStatus(context.Background(), addr)
+		return err == nil && st.Version.Name == "Starting"
+	}
+	waitFor(t, "startmelding", 6*time.Second, func() bool { return running(cli, u) && starting() })
+	if msg := mcLogin(t, addr); !strings.Contains(msg, "starting") {
+		t.Fatal(msg)
+	}
+	h.restart()
+	waitFor(t, "startmelding na herstart daemon", 6*time.Second, starting)
+	if h.state(u).State != "starting" {
+		t.Fatal("al online", h.state(u).State)
+	}
 	h.waitState(u, "online", 30*time.Second)
+	waitFor(t, "startmelding weg", 5*time.Second, func() bool {
+		_, err := mcproto.Ping(context.Background(), addr)
+		return err != nil
+	})
 	insp, err := cli.ContainerInspect(context.Background(), "panel-"+u, client.ContainerInspectOptions{})
 	if err != nil || !insp.Container.State.Running {
 		t.Fatal("container draait niet na wekken", err)

@@ -76,6 +76,8 @@ type Container struct {
 	ImageID string
 	// OOMKilled: de kernel doodde de container wegens geheugengebrek.
 	OOMKilled bool
+	// Pid is het hoofdproces op de host, 0 als de container niet draait (alleen gevuld door Inspect).
+	Pid int
 	// Networks: netwerknaam -> IPv4-adres van de container (alleen gevuld door Inspect).
 	Networks map[string]string
 }

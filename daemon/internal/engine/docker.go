@@ -217,6 +217,7 @@ func (d *Docker) Inspect(ctx context.Context, id string) (Container, error) {
 		c.Running = r.State.Running
 		c.ExitCode = r.State.ExitCode
 		c.OOMKilled = r.State.OOMKilled
+		c.Pid = r.State.Pid
 		c.StartedAt, _ = time.Parse(time.RFC3339Nano, r.State.StartedAt)
 	}
 	if r.NetworkSettings != nil {

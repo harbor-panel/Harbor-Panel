@@ -6,6 +6,12 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- Minecraft servers with sleep mode show "is starting up" in the server list while they start, until the server answers by
+  itself. The daemon's systemd unit now allows network namespaces (`RestrictNamespaces=net`) for this; it is updated together
+  with the panel or node.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added

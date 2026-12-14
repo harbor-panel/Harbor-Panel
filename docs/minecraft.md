@@ -53,6 +53,10 @@ Enable it per server under **Settings** and choose the idle time (1 to 1440 minu
    asks the player to reconnect in a minute. Only a real login with a valid player name wakes the server (a status ping does not), and
    wake-ups are rate limited per IP and per server.
 
+While the server starts, the server list shows `<name> is starting up` until the server answers by itself. This also works when you
+start a server with sleep mode by hand. Players who join too early are asked to reconnect. The message disappears after 30 minutes
+at most, so a server that never finishes starting stays reachable.
+
 The message below the server name is set for all servers under **Admin > Settings**. An admin can override it for one server on its
 page under **Admin > Servers**; an empty field means the general message again.
 

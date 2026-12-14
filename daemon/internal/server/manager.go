@@ -17,6 +17,7 @@ import (
 	"panel/daemon/internal/mcproto"
 	"panel/daemon/internal/panel"
 	"panel/daemon/internal/spec"
+	"panel/daemon/internal/startgate"
 	"panel/daemon/internal/store"
 )
 
@@ -64,6 +65,9 @@ type Config struct {
 	// Pinger telt spelers (standaard mcproto.Ping).
 	SleepMinute time.Duration
 	Pinger      func(ctx context.Context, addr string) (int, error)
+	// OpenStartGate en ClearStartGate: de startmelding in de container (standaard package startgate; tests: nep).
+	OpenStartGate  func(pid, port int, rs *mcproto.Responder) (StartGate, error)
+	ClearStartGate func(pid int) error
 	// StatusPinger vraagt het volledige statusantwoord (spelers/max/versie) voor
 	// GET /players (standaard mcproto.PingStatus).
 	StatusPinger func(ctx context.Context, addr string) (mcproto.Status, error)
@@ -100,6 +104,12 @@ func (c *Config) defaults() {
 	}
 	if c.StatusPinger == nil {
 		c.StatusPinger = mcproto.PingStatus
+	}
+	if c.OpenStartGate == nil {
+		c.OpenStartGate = func(pid, port int, rs *mcproto.Responder) (StartGate, error) { return startgate.Open(pid, port, rs) }
+	}
+	if c.ClearStartGate == nil {
+		c.ClearStartGate = startgate.Clear
 	}
 	if c.MariaDB == "" {
 		c.MariaDB = MariaDBContainer
@@ -161,6 +171,7 @@ func (m *Manager) Close() {
 	m.closeShells("")
 	for _, s := range m.List() {
 		s.stopSleepListener() // poort vrijgeven; na een herstart bindt Recover opnieuw
+		s.startWG.Wait()      // startmelding weg: zonder daemon antwoordt er niemand op
 	}
 }
 
@@ -407,7 +418,14 @@ func (m *Manager) Recover(ctx context.Context) error {
 		s.mu.Lock()
 		s.state = StateStarting // het ready-patroon in de log zet hem op online
 		s.mu.Unlock()
-		s.attachRun(c.ID, att, info.StartedAt)
+		sp := s.Spec()
+		s.openStartGate(s.attachRun(c.ID, att, info.StartedAt), sp, info.Pid)
+		if sp.Type == "game" && sp.Sleep == nil && info.Pid != 0 {
+			// Slaapstand intussen uitgezet: een achtergebleven startmelding van een vorige daemon weghalen.
+			if err := m.cfg.ClearStartGate(info.Pid); err != nil {
+				m.log.Debug("clearing starting message failed", "uuid", uuid, "err", err)
+			}
+		}
 		m.log.Info("container weer gekoppeld", "uuid", uuid)
 	}
 	for _, s := range m.List() {

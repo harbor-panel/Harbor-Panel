@@ -60,9 +60,11 @@ ProtectHostname=yes
 # de upgrade. AF_INET/AF_INET6: API-poort, SFTP, slaapstandpoorten, panel en S3. AF_NETLINK: Go en
 # de Docker-CLI lezen interfaces/routes via netlink. Geen AF_PACKET (ruwe pakketten) e.d.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-# De daemon en zijn kinderen maken zelf geen namespaces (dat doet dockerd), plannen niet realtime,
+# De daemon en zijn kinderen maken zelf geen namespaces (dat doet dockerd). Alleen "net" mag: de daemon gaat even
+# de netwerk-namespace van een opstartende Minecraft-container in voor de melding "is starting up"
+# (daemon/internal/startgate). Verder plannen ze niet realtime,
 # hebben geen W+X-geheugen nodig (Go, bash, git) en geen andere ABI-persoonlijkheid of 32-bit-syscalls.
-RestrictNamespaces=yes
+RestrictNamespaces=net
 RestrictRealtime=yes
 MemoryDenyWriteExecute=yes
 LockPersonality=yes

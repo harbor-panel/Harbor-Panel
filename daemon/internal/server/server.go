@@ -132,6 +132,9 @@ type Server struct {
 
 	// wakeLimit begrenst het wekken uit de slaapstand; blijft over slaapcycli heen (sleep.go).
 	wakeLimit *mcproto.Limiter
+	// startGate stopt de startmelding van deze start ("is starting up", starting.go); nil = geen.
+	startGate context.CancelFunc
+	startWG   sync.WaitGroup
 }
 
 func (s *Server) UUID() string { return s.uuid }
@@ -246,6 +249,9 @@ func (s *Server) setStateLocked(st string) {
 		if err := s.persistLocked(); err != nil {
 			s.m.log.Warn("saving state failed", "uuid", s.uuid, "err", err)
 		}
+	}
+	if old == StateStarting {
+		s.closeStartGateLocked()
 	}
 	s.publishLocked(Msg{"event": "status", "state": st})
 	s.m.rep.ReportStatus(s.uuid, st)

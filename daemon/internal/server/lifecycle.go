@@ -220,9 +220,11 @@ func (s *Server) doStart() error {
 	if s.DiskExceeded() {
 		return ErrDiskExceeded
 	}
-	s.stopSleepListener() // poort vrijgeven vóór de container hem bindt
+	// De slaapstand-listener meldt "is starting up" tot launch de poort aan de container geeft.
+	s.sleepListenerStarting(sp)
 	s.setState(StateStarting)
 	if err := s.launch(sp); err != nil {
+		s.stopSleepListener()
 		s.setState(StateOffline)
 		return err
 	}
@@ -269,6 +271,7 @@ func (s *Server) launch(sp spec.ServerSpec) error {
 	s.mu.Lock()
 	s.console.Reset()
 	s.mu.Unlock()
+	s.stopSleepListener() // poort vrijgeven vóór de container hem bindt
 	if err := eng.Start(ctx, id); err != nil {
 		att.Close()
 		_ = eng.Remove(context.Background(), id)
@@ -283,7 +286,7 @@ func (s *Server) launch(sp spec.ServerSpec) error {
 	if err != nil {
 		info.StartedAt = time.Now()
 	}
-	s.attachRun(id, att, info.StartedAt)
+	s.openStartGate(s.attachRun(id, att, info.StartedAt), sp, info.Pid)
 	return nil
 }
 

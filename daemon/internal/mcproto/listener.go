@@ -48,6 +48,16 @@ func listen(addr string, rs *Responder, connRate *Limiter) (*Listener, error) {
 // Addr is het luisteradres.
 func (l *Listener) Addr() string { return l.ln.Addr().String() }
 
+// Port is de poort waarop geluisterd wordt.
+func (l *Listener) Port() int { return l.ln.Addr().(*net.TCPAddr).Port }
+
+// SetResponder vervangt het antwoord voor nieuwe verbindingen.
+func (l *Listener) SetResponder(rs *Responder) {
+	l.mu.Lock()
+	l.rs = rs
+	l.mu.Unlock()
+}
+
 // Close sluit de listener en wacht tot alle verbindingen klaar zijn (hooguit de timeout).
 func (l *Listener) Close() {
 	_ = l.ln.Close()
@@ -78,11 +88,12 @@ func (l *Listener) accept() {
 		}
 		l.total++
 		l.perIP[ip]++
+		rs := l.rs
 		l.mu.Unlock()
 		l.wg.Add(1)
 		go func() {
 			defer l.wg.Done()
-			_ = l.rs.Serve(c)
+			_ = rs.Serve(c)
 			l.mu.Lock()
 			l.total--
 			if l.perIP[ip]--; l.perIP[ip] <= 0 {

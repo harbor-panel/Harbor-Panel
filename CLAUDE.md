@@ -106,6 +106,8 @@ Toolchain: Go 1.27 (module vereist 1.26+), Node 22, pnpm 12, TypeScript 5.9
 - **Egress-filter**: de daemon beheert op de host één eigen iptables-keten `PANEL-EGRESS-<PANEL_INSTANCE>`, met
   sprongen uit `DOCKER-USER` en `INPUT` die alleen gelden voor bronadressen uit `DOCKER_NETWORK_POOL`. Containers in de pool
   bereiken de host en privé-bereiken niet (uitzonderingen in `DOCKER_EGRESS_ALLOW`, uit met `DOCKER_EGRESS_FILTER=off`).
+  Daarnaast zet de daemon bij een opstartende Minecraft-server met slaapstand tijdelijk de nat-keten `PANEL-STARTING`
+  **in de netwerk-namespace van die container** (`daemon/internal/startgate`, melding "is starting up"), nooit op de host.
   Andere iptables-regels raakt de daemon nooit aan; tests alleen in een eigen netwerk-namespace of met een eigen pool + keten.
 - **Caddy-admin** luistert op de unix-socket `/run/panel/caddy-admin.sock` (gedeelde map met de
   daemon), niet op TCP. `CADDY_ADMIN_URL` mag `unix://…` of (tests) `http://127.0.0.1:<poort>` zijn;

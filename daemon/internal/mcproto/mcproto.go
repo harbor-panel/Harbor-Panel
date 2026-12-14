@@ -6,6 +6,7 @@ package mcproto
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -171,6 +172,8 @@ func textJSON(s string) string {
 // Responder beantwoordt verbindingen van slapende servers.
 type Responder struct {
 	MOTD, Kick string
+	// Version is de versienaam in het statusantwoord (leeg = "Sleeping").
+	Version string
 	// Style (optioneel) vervangt MOTD en Kick door een opgemaakt antwoord.
 	Style *Style
 	// Wake wordt aangeroepen bij een echte login- of transferpoging: handshake met een geldig
@@ -234,7 +237,7 @@ func (rs *Responder) Serve(c net.Conn) error {
 			return errors.Join(err, ErrBadPkt)
 		}
 		var st Status
-		st.Version.Name = "Sleeping"
+		st.Version.Name = cmp.Or(rs.Version, "Sleeping")
 		st.Version.Protocol = h.Protocol
 		st.Description = map[string]string{"text": rs.MOTD}
 		if rs.Style != nil {

@@ -158,3 +158,14 @@ func TestStyledKick(t *testing.T) {
 		t.Fatal(js)
 	}
 }
+
+func TestStartingStyle(t *testing.T) {
+	st := NewStyle(StyleOpts{Name: "Survival", Promo: "&aJoin to wake it up", Starting: true})
+	m := statusOf(t, &Responder{Style: st, Version: "Starting"})
+	if got := text(m["description"].(map[string]any)); got != "⚡ Survival is starting up\nAlmost ready • You can join in a moment" {
+		t.Fatalf("description: %q", got)
+	}
+	if v := m["version"].(map[string]any)["name"]; v != "Starting" {
+		t.Fatal("versie", v)
+	}
+}
