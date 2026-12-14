@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-14
+
 ### Added
 
 - **My servers** has a button **Show all servers** for admins, to see every server of the panel with its owner. The choice is
