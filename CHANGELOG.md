@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-14
+
 ### Security
 
 - The mail images in a release (including Dovecot and Radicale) are always built with the newest security updates of their
