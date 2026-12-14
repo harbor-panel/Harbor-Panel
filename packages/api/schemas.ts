@@ -479,7 +479,7 @@ export const ServerDetail = ServerSummary.extend({
   /** Slaapstand (alleen templates met sleep_capable). */
   /** Door een admin aangezet: deze game-server mag domeinen koppelen (web: altijd). */
   domainsAllowed: z.boolean().default(false),
-  sleep: z.object({ supported: z.boolean(), enabled: z.boolean(), idleMinutes: z.number().int() }).default({ supported: false, enabled: false, idleMinutes: 10 }),
+  sleep: z.object({ supported: z.boolean(), enabled: z.boolean(), idleMinutes: z.number().int(), /** Eigen slaapbericht; null = globale instelling. */ message: z.string().nullable().default(null) }).default({ supported: false, enabled: false, idleMinutes: 10, message: null }),
   /** Minecraft-netwerk (proxy of backend); `role: "none"` voor alle andere servers. */
   network: ServerNetwork.default({ role: "none", members: [], proxy: null, connectAddress: null, forcedHosts: [], forcedHostSuggestions: [] }),
   /**
@@ -1730,9 +1730,12 @@ export const ServerNotifications = z.object({
 });
 export type ServerNotifications = z.infer<typeof ServerNotifications>;
 
+/** Tweede MOTD-regel van een slapende Minecraft-server, met `&`-kleurcodes. */
+export const SleepMessage = z.string().max(120);
+
 /** MOTD van slapende Minecraft-servers (promoregel met `&`-kleurcodes, icoon-opties). */
 export const SleepMotdSettings = z.object({
-  promo: z.string().max(120),
+  promo: SleepMessage,
   showLogoIcon: z.boolean(),
   seedLogoIcon: z.boolean(),
 });

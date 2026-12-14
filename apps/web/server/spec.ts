@@ -25,8 +25,8 @@ export interface SpecInput {
   allocations: SpecAllocation[];
   startOnInstall?: boolean;
   skipInstall?: boolean;
-  /** Slaapstand van de server (servers.sleep_enabled / sleep_idle_minutes). */
-  sleep?: { enabled: boolean; idleMinutes: number; /** servernaam voor de MOTD */ name?: string };
+  /** Slaapstand van de server (servers.sleep_enabled / sleep_idle_minutes / sleep_promo). */
+  sleep?: { enabled: boolean; idleMinutes: number; /** servernaam voor de MOTD */ name?: string; /** eigen tweede MOTD-regel; leeg = globale instelling */ promo?: string | null };
   /** Beleid voor image-updates: null = globale standaard; weggelaten = de daemon houdt de bestaande keuze. */
   imagePolicy?: "auto" | "notify" | "off" | null;
   /** Automatisch herstarten na een crash (servers.auto_restart / auto_restart_max). */
@@ -123,7 +123,7 @@ export function sleepSpec(t: Parameters<typeof templateSleepCapable>[0], sleep?:
     idle_minutes: sleep.idleMinutes,
     motd: SLEEP_MOTD,
     kick_message: SLEEP_KICK,
-    ...(sleep.name ? { server_name: sleep.name.slice(0, 100), promo: c.promo, favicon_mode: c.showLogoIcon ? "server_or_logo" : "server_only" } : {}),
+    ...(sleep.name ? { server_name: sleep.name.slice(0, 100), promo: sleep.promo || c.promo, favicon_mode: c.showLogoIcon ? "server_or_logo" : "server_only" } : {}),
   } as NonNullable<DaemonServerSpec["sleep"]>;
 }
 

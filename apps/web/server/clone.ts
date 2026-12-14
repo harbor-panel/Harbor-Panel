@@ -330,6 +330,7 @@ export const cloneProcedures: P = {
           diskMb: limits.diskMb,
           sleepEnabled: src.server.sleepEnabled,
           sleepIdleMinutes: src.server.sleepIdleMinutes,
+          sleepPromo: src.server.sleepPromo,
           imageUpdatePolicy: src.server.imageUpdatePolicy,
           autoRestart: src.server.autoRestart,
           autoRestartMax: src.server.autoRestartMax,
