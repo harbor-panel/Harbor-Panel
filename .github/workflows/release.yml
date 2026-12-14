@@ -225,8 +225,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false
           outputs: type=image,name=${{ steps.meta.outputs.image }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }}
+          # Mail-images zijn vooral distributiepakketten: zonder cache, anders blijft de laag met `apt-get upgrade` / `apk upgrade`
+          # staan zolang het basisimage niet wijzigt en mist de release beveiligingsupdates.
+          no-cache: ${{ matrix.image.role == 'mail' }}
+          cache-from: ${{ matrix.image.role != 'mail' && format('type=gha,scope={0}-{1}', matrix.image.name, matrix.platform.arch) || '' }}
+          cache-to: ${{ matrix.image.role != 'mail' && format('type=gha,mode=max,scope={0}-{1}', matrix.image.name, matrix.platform.arch) || '' }}
       - name: Image reference
         id: ref
         env:
