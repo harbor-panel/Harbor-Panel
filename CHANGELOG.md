@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-14
+
 ### Added
 
 - Admins can set the sleeping message per server (Admin > Servers > a server). Without one, the server uses the message from
@@ -15,6 +17,7 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 - The daemon in releases is built with the newest Go 1.27 patch release instead of Go 1.26.0, and CI tests with that same version.
 - The DOMPurify copy used by the code editor is updated to a version without the template bypasses.
+- Dependencies of the daemon (including `golang.org/x/net`) and Composer in the phpMyAdmin image are updated.
 
 ## [0.14.1] - 2026-12-03
 
