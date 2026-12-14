@@ -88,6 +88,10 @@ Breadcrumbs (**Admin › hub › tab**) are in the top bar, and on a phone above
 | Activity | (activity log) |
 | Settings | Left column with sections, see [Settings](#settings) |
 
+Opening one server (`/admin/servers/<uuid>`) replaces the sidebar with the submenus of that server: General, Resources & node, Network &
+access, Template & variables, Sleep mode (when the template supports it), Notifications, and Reinstall & delete. On a phone they are tabs
+above the page. Admins also find these submenus under **Admin** in the sidebar of the normal server page.
+
 Dots stay on the main item: **Settings** when a panel update is waiting (and on *Panel updates* inside it), **Nodes** when a node runs
 older code, **Mail** when the mail server is unreachable or its last system check failed.
 

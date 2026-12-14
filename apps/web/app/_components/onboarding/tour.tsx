@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/app/_components/ui/button";
 import { isAdminPath } from "@/app/_components/nav-items";
 import { useT } from "@/app/_lib/i18n";
+import { adminServerUuidFromPath } from "@/app/_components/admin/server-sections";
 import { findTarget, isTourBlockedPath, modalOpen, pendingSteps, tourVersion, type TourStep } from "./tour-steps";
 
 const EVENT = "panel:tour";
@@ -74,7 +75,8 @@ export function OnboardingTour({ me }: { me: Me }) {
 
   // Automatisch: Beheer-deel in Beheer, Panel-deel in Panel; alleen als er niets anders open staat.
   useEffect(() => {
-    if (active || queued || !tours.data || isTourBlockedPath(pathname)) return;
+    // Binnen één server in Beheer staan de menu-items waar de rondleiding naar wijst niet in de zijbalk.
+    if (active || queued || !tours.data || isTourBlockedPath(pathname) || adminServerUuidFromPath(pathname)) return;
     const inAdmin = fullAdmin && isAdminPath(pathname);
     const tour: TourId = inAdmin ? "admin" : "user";
     if (dismissed.current.has(tour)) return;
@@ -114,7 +116,7 @@ export function OnboardingTour({ me }: { me: Me }) {
   useEffect(() => {
     if (!queued) return;
     const want = queued.tour === "admin";
-    if (want !== isAdminPath(pathname)) {
+    if (want !== isAdminPath(pathname) || (want && adminServerUuidFromPath(pathname))) {
       router.push(want ? "/admin" : "/");
       return;
     }

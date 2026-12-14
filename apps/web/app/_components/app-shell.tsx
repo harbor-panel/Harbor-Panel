@@ -21,6 +21,7 @@ import { RealtimeProvider, useLiveState } from "@/app/_lib/realtime/provider";
 import { initPwa } from "@/app/_lib/pwa";
 import { OnboardingTour } from "@/app/_components/onboarding/tour";
 import { LoginPrompt } from "@/app/_components/account/login-prompt";
+import { useAdminServerNav, useServerAdminGroup } from "@/app/_components/admin/server-sections";
 import { useServerNav, type ServerNav } from "@/app/_components/server/server-tabs";
 import { STATUS_DOT, StatusBadge } from "@/app/_components/status-badge";
 import { Skeleton } from "@/app/_components/ui/skeleton";
@@ -299,8 +300,12 @@ function SidebarBody({ me, collapsed, inDrawer = false }: { me: Me; collapsed: b
   const { groups: mainGroups, workspace, pathname } = useNav(me.isAdmin);
   const admin = workspace === "admin";
   // Op een serverpagina: de onderdelen van die server in plaats van de gewone groepen (met een link terug).
-  const serverNav = useServerNav(admin ? "" : pathname);
-  const groups = serverNav ? serverNav.groups : mainGroups;
+  const ownNav = useServerNav(admin ? "" : pathname);
+  // In Beheer net zo: de submenu's van de open server. Op de gewone serverpagina krijgt een admin ze als extra groep.
+  const adminNav = useAdminServerNav(admin ? pathname : "");
+  const adminGroup = useServerAdminGroup(ownNav?.server, me.isAdmin && me.totpVerified);
+  const serverNav = adminNav ?? ownNav;
+  const groups = serverNav ? (adminGroup ? [...serverNav.groups, adminGroup] : serverNav.groups) : mainGroups;
   const { isOpen, toggle } = useClosedGroups(workspace, groups);
   const logout = trpc.auth.logout.useMutation({ onSettled: () => (window.location.assign("/login"), undefined) });
   return (
@@ -320,11 +325,11 @@ function SidebarBody({ me, collapsed, inDrawer = false }: { me: Me; collapsed: b
       )}
       <nav
         className="scrollbar-none flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-2.5"
-        aria-label={serverNav ? t.server.tabsLabel : admin ? `${t.nav.menu}: ${t.shell.ws.admin}` : t.nav.menu}
+        aria-label={adminNav ? t.adminServer.sectionsLabel : serverNav ? t.server.tabsLabel : admin ? `${t.nav.menu}: ${t.shell.ws.admin}` : t.nav.menu}
         data-testid="nav-groups"
         data-context={serverNav ? "server" : undefined}
       >
-        {serverNav && <ServerNavHeader nav={serverNav} collapsed={collapsed} touch={inDrawer} />}
+        {serverNav && <ServerNavHeader nav={serverNav} back={adminNav ? "/admin/servers" : "/"} collapsed={collapsed} touch={inDrawer} />}
         {groups.map((g, i) => (
           <Group key={`${workspace}-${g.id}`} group={g} workspace={workspace} first={i === 0} collapsed={collapsed} touch={inDrawer} admin={admin} open={collapsed || !!g.flat || isOpen(g.id)} onToggle={() => toggle(g.id)} />
         ))}
@@ -409,14 +414,14 @@ function Group({ group, workspace, first, collapsed, touch, admin, open, onToggl
 }
 
 /** Kop van de servernavigatie: terug naar alle servers, en de open server met zijn status. */
-function ServerNavHeader({ nav, collapsed, touch }: { nav: ServerNav; collapsed: boolean; touch: boolean }) {
+function ServerNavHeader({ nav, back, collapsed, touch }: { nav: ServerNav; back: string; collapsed: boolean; touch: boolean }) {
   const t = useT();
   const s = nav.server;
   const Icon = s?.type === "web" ? Globe : Gamepad2;
   return (
     <div className="space-y-2" data-testid="server-nav">
       <Link
-        href="/"
+        href={back}
         aria-label={collapsed ? t.server.allServers : undefined}
         title={collapsed ? t.server.allServers : undefined}
         className={cn(

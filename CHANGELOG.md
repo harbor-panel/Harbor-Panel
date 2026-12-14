@@ -12,6 +12,11 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
   itself. The daemon's systemd unit now allows network namespaces (`RestrictNamespaces=net`) for this; it is updated together
   with the panel or node.
 
+### Changed
+
+- Admin > Servers > a server is split into submenus in the sidebar (tabs on mobile) instead of one long list. Admins also see
+  these submenus in the sidebar of the normal server page.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added
