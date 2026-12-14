@@ -9,6 +9,7 @@ ARG CADDY_VERSION
 RUN xcaddy build v${CADDY_VERSION} \
     --with github.com/caddy-dns/cloudflare@v0.2.4 \
     --with github.com/caddy-dns/powerdns@v1.0.2 \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.5 \
     --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
     --replace go.opentelemetry.io/otel/sdk=go.opentelemetry.io/otel/sdk@v1.47.0 \
     --replace go.opentelemetry.io/otel/sdk/log=go.opentelemetry.io/otel/sdk/log@v1.47.0 \

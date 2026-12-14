@@ -10,6 +10,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 - The mail images in a release (including Dovecot and Radicale) are always built with the newest security updates of their
   distribution. Before, a release could reuse an older build step and miss them.
+- Caddy is built with a newer compression library (`klauspost/compress` 1.20.5) that fixes a known vulnerability.
+- The PHP images for websites (8.2, 8.3 and 8.4) install the security updates of Alpine at every build, at least once a week.
 
 ## [0.15.2] - 2026-12-14
 

@@ -19,7 +19,12 @@ ARG PHP_VERSION=8.3
 FROM serversideup/php:${PHP_VERSION}-fpm-nginx-alpine
 
 USER root
+# APK_DATE (de bouwdatum, uit php-images.yml) zit in de cachesleutel van deze stap: zo haalt elke wekelijkse bouw de
+# beveiligingsupdates van Alpine echt op, ook als de basis niet is gewijzigd.
+ARG APK_DATE=
 RUN set -eux; \
+    : "apk-updates van ${APK_DATE:-nu}"; \
+    apk upgrade --no-cache; \
     apk add --no-cache --virtual .phpize-deps $PHPIZE_DEPS \
       libpng-dev libjpeg-turbo-dev freetype-dev libwebp-dev icu-dev; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp >/dev/null; \

@@ -76,7 +76,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: deploy/images/php
-          build-args: PHP_VERSION=${{ matrix.php }}
+          build-args: |
+            PHP_VERSION=${{ matrix.php }}
+            APK_DATE=${{ steps.meta.outputs.date }}
           platforms: linux/amd64
           pull: true
           load: true
@@ -121,7 +123,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: deploy/images/php
-          build-args: PHP_VERSION=${{ matrix.php }}
+          build-args: |
+            PHP_VERSION=${{ matrix.php }}
+            APK_DATE=${{ steps.meta.outputs.date }}
           platforms: linux/amd64,linux/arm64
           pull: true
           push: true
