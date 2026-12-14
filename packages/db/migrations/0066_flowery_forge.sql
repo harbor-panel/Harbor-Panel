@@ -1,0 +1,1 @@
+ALTER TABLE "servers" ADD COLUMN "sleep_promo" text;

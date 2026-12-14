@@ -31,8 +31,8 @@ beforeAll(async () => {
 
 describe("slaapstand", () => {
   it("ServerDetail.sleep: supported alleen bij sleep_capable", async () => {
-    expect((await player.api.servers.get({ uuid: mc })).sleep).toEqual({ supported: true, enabled: false, idleMinutes: 10 });
-    expect((await player.api.servers.get({ uuid: plain })).sleep).toEqual({ supported: false, enabled: false, idleMinutes: 10 });
+    expect((await player.api.servers.get({ uuid: mc })).sleep).toEqual({ supported: true, enabled: false, idleMinutes: 10, message: null });
+    expect((await player.api.servers.get({ uuid: plain })).sleep).toEqual({ supported: false, enabled: false, idleMinutes: 10, message: null });
     expect(h.daemon.servers.get(mc)!.spec.sleep).toBeNull();
   });
 
@@ -64,7 +64,7 @@ describe("slaapstand", () => {
     expect(put.skip_install).toBe(true);
     const [row] = await getDb().select().from(schema.servers).where(eq(schema.servers.uuid, mc));
     expect(row).toMatchObject({ sleepEnabled: true, sleepIdleMinutes: 15 });
-    expect((await player.api.servers.get({ uuid: mc })).sleep).toEqual({ supported: true, enabled: true, idleMinutes: 15 });
+    expect((await player.api.servers.get({ uuid: mc })).sleep).toEqual({ supported: true, enabled: true, idleMinutes: 15, message: null });
     const log = (await admin.api.admin.activity.search({ serverUuid: mc, action: "server.sleep.update" })).items;
     expect(log[0]!.metadata).toMatchObject({ enabled: true, idleMinutes: 15 });
 
@@ -74,6 +74,37 @@ describe("slaapstand", () => {
 
     await player.api.servers.updateSleep({ uuid: mc, enabled: false, idleMinutes: 15 });
     expect((h.daemon.last("PUT", `/api/servers/${mc}`)!.body as { sleep: unknown }).sleep).toBeNull();
+  });
+
+  it("setSleepMessage: eigen bericht gaat voor de globale tekst, leeg = terug naar globaal, alleen admin", async () => {
+    const promo = () => (h.daemon.last("PUT", `/api/servers/${mc}`)!.body as { sleep: { promo: string } }).sleep.promo;
+    const puts = () => h.daemon.requests.filter((r) => r.method === "PUT" && r.path === `/api/servers/${mc}`).length;
+    await admin.api.admin.settings.update({ sleepMotd: { promo: "&aGlobaal", showLogoIcon: true, seedLogoIcon: true } });
+
+    // slaapstand uit: opslaan zonder de daemon, daarna mee in de spec
+    const before = puts();
+    await admin.api.admin.servers.setSleepMessage({ uuid: mc, message: " &bEigen tekst " });
+    expect(puts()).toBe(before);
+    expect((await player.api.servers.get({ uuid: mc })).sleep.message).toBe("&bEigen tekst");
+    await player.api.servers.updateSleep({ uuid: mc, enabled: true, idleMinutes: 15 });
+    expect(promo()).toBe("&bEigen tekst");
+
+    // slaapstand aan: direct naar de daemon; andere spec-wijzigingen houden het bericht
+    await admin.api.admin.servers.setSleepMessage({ uuid: mc, message: "&cNieuw" });
+    expect(promo()).toBe("&cNieuw");
+    await admin.api.admin.servers.updateLimits({ uuid: mc, limits: { cpuPct: 100, ramMb: 1024, swapMb: 0, diskMb: 4096 } });
+    expect(promo()).toBe("&cNieuw");
+    const log = (await admin.api.admin.activity.search({ serverUuid: mc, action: "admin.server.sleep_message" })).items;
+    expect(log[0]!.metadata).toMatchObject({ from: "&bEigen tekst", to: "&cNieuw" });
+
+    await admin.api.admin.servers.setSleepMessage({ uuid: mc, message: "  " });
+    expect(promo()).toBe("&aGlobaal");
+    expect((await player.api.servers.get({ uuid: mc })).sleep.message).toBeNull();
+
+    await expect(player.api.admin.servers.setSleepMessage({ uuid: mc, message: "x" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(admin.api.admin.servers.setSleepMessage({ uuid: plain, message: "x" })).rejects.toThrow(/SLEEP_NOT_SUPPORTED/);
+    await expect(admin.api.admin.servers.setSleepMessage({ uuid: mc, message: "x".repeat(121) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await player.api.servers.updateSleep({ uuid: mc, enabled: false, idleMinutes: 15 });
   });
 
   it("weigert: niet supported → BAD_REQUEST, subuser → FORBIDDEN, API-sleutel → FORBIDDEN; admin mag", async () => {

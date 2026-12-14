@@ -23,7 +23,7 @@ import { assertHostNode } from "../node-role";
 import { getOwnerDiscordId } from "../owner";
 import { accountsAdmin } from "../accounts";
 import { notify } from "../notify";
-import { buildServerSpec, mapServerPorts, templateExtras, templatePorts, validateVariables } from "../spec";
+import { buildServerSpec, mapServerPorts, templateExtras, templatePorts, templateSleepCapable, validateVariables } from "../spec";
 import { imagePolicyOf, fetchServerByUuid, fetchServers, limitsOf, sleepOf, autoRestartOf, serverVariables, toDetail, toSummary, liveViews, userPublic, type ServerBundle } from "../servers-data";
 import { adminImageRows, checkAllNodes } from "../image-updates";
 import { getDefaultLimits, getSettings } from "../settings";
@@ -559,6 +559,19 @@ export const admin = {
       const b = await mustServer(input.uuid);
       await getDb().update(schema.servers).set({ terminalAllowed: input.allowed }).where(eq(schema.servers.id, b.server.id));
       await logActivity({ action: "admin.server.terminal", userId: uid(ctx), serverId: b.server.id, metadata: { allowed: input.allowed }, ip: ctx.ip, ctx });
+      return ok;
+    },
+    setSleepMessage: async ({ input, ctx }) => {
+      const b = await mustServer(input.uuid);
+      if (b.server.type !== "game" || !templateSleepCapable(b.template)) throw bad("SLEEP_NOT_SUPPORTED");
+      const message = input.message?.trim() || null;
+      // Slaapstand uit: de tekst staat niet in de spec, dus de daemon hoeft niets te weten.
+      if (b.server.sleepEnabled) {
+        const spec = buildServerSpec({ uuid: b.server.uuid, template: b.template, variables: await serverVariables(b.server.id), limits: limitsOf(b.server), allocations: b.allocations, skipInstall: true, sleep: { ...sleepOf(b.server), promo: message }, autoRestart: autoRestartOf(b.server), imagePolicy: imagePolicyOf(b.server) });
+        await call(() => daemonFor(b.node).updateServer(b.server.uuid, spec));
+      }
+      await getDb().update(schema.servers).set({ sleepPromo: message }).where(eq(schema.servers.id, b.server.id));
+      await logActivity({ action: "admin.server.sleep_message", userId: uid(ctx), serverId: b.server.id, metadata: { from: b.server.sleepPromo, to: message }, ip: ctx.ip, ctx });
       return ok;
     },
     setDomainsAllowed: async ({ input, ctx }) => {

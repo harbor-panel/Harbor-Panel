@@ -3,7 +3,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { TerminalAllowedSection } from "@/app/_components/admin/terminal-toggles";
-import { DeleteServerCard, DomainsAllowedSection, LimitsCard, MoveNodeCard, OwnerCard, PortsCard, SuspendSection, TemplateSection } from "@/app/_components/admin/server-manage";
+import { DeleteServerCard, DomainsAllowedSection, LimitsCard, MoveNodeCard, OwnerCard, PortsCard, SleepMessageCard, SuspendSection, TemplateSection } from "@/app/_components/admin/server-manage";
 import { QueryError } from "@/app/_components/query-error";
 import { ImageUpdateCard } from "@/app/_components/image-updates";
 import { ServerNotificationsCard } from "@/app/_components/notifications/webhook-card";
@@ -62,6 +62,7 @@ export default function AdminServerPage() {
           <VariablesCard server={s} all />
           <ImageUpdateCard key={`i-${s.uuid}`} server={s} />
           <SleepCard key={`s-${s.uuid}`} server={s} />
+          <SleepMessageCard key={`sm-${s.uuid}`} server={s} />
           <ServerNotificationsCard uuid={s.uuid} />
           <RenameCard server={s} />
           <ReinstallCard server={s} />
