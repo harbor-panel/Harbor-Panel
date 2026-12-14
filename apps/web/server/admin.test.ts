@@ -195,6 +195,29 @@ describe("admin.servers", () => {
     await expect(admin.api.admin.allocations.delete({ id: allocC })).rejects.toThrow(/ALLOCATION_IN_USE/);
   });
 
+  it("addPort: vrije of nieuwe poort erbij, bezet of gereserveerd geweigerd, daemonfout laat niets achter", async () => {
+    const ports = async () => (await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).filter((a) => a.serverUuid === uuid).map((a) => a.port).sort();
+    const before = await ports();
+    expect(await admin.api.admin.servers.addPort({ uuid, allocationId: allocA })).toMatchObject({ id: allocA, primary: false, serverUuid: uuid });
+    const made = await admin.api.admin.servers.addPort({ uuid, port: 31500, protocol: "udp" });
+    expect(made).toMatchObject({ ip: "127.0.0.1", port: 31500, protocol: "udp", primary: false });
+    const put = h.daemon.last("PUT", `/api/servers/${uuid}`)!.body as DaemonServerSpec;
+    // De primaire poort blijft de primaire.
+    expect(put.allocations[0]).toMatchObject({ port: 31002, primary: true });
+    expect(put.allocations.map((a) => a.port)).toEqual(expect.arrayContaining([31000, 31500]));
+    expect(await ports()).toHaveLength(before.length + 2);
+
+    await expect(admin.api.admin.servers.addPort({ uuid, port: 31500 })).rejects.toThrow(/ALLOCATION_IN_USE/);
+    await expect(admin.api.admin.servers.addPort({ uuid, port: 443 })).rejects.toThrow(/PORT_RESERVED/);
+    await expect(admin.api.admin.servers.addPort({ uuid })).rejects.toThrow(/ALLOCATION_ID_OR_PORT/);
+    h.daemon.mode = "error500";
+    await expect(admin.api.admin.servers.addPort({ uuid, port: 31501 })).rejects.toThrow();
+    h.daemon.mode = "ok";
+    expect((await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).some((a) => a.port === 31501)).toBe(false);
+    await expect(player.api.admin.servers.addPort({ uuid, port: 31502 })).rejects.toThrow(/NOT_ADMIN/);
+    await admin.api.admin.servers.updateAllocations({ uuid, allocationIds: [allocC, allocB] });
+  });
+
   it("updateOwner: nieuwe eigenaar ziet de server, oude niet meer", async () => {
     const other = await h.user({ discordId: "220000000000000002", name: "nieuw" });
     await admin.api.admin.servers.updateOwner({ uuid, ownerId: other.id });

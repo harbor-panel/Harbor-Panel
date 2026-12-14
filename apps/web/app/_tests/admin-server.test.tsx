@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ServerDetail } from "@panel/api";
+import { AddPortButton } from "@/app/_components/admin/add-port";
 import { DeleteServerCard, LimitsCard, MoveNodeCard, OwnerCard, PortsCard } from "@/app/_components/admin/server-manage";
 import { VariablesCard } from "@/app/_components/server/server-settings";
 import AdminServersPage from "@/app/(panel)/admin/servers/page";
@@ -56,15 +57,44 @@ describe("admin: server beheren", () => {
     await waitFor(() => expect(inputs(bodies, "admin.servers.updateOwner")).toHaveLength(2));
   });
 
-  it("poorten: vrije poort toevoegen en primair maken", async () => {
+  it("poorten: vrije poort toevoegen met het plusje", async () => {
     const { bodies } = renderWithTrpc(<PortsCard server={await loadServer()} />, admin);
-    const opts = await screen.findAllByTestId("port-option");
-    expect(opts.map((o) => o.textContent)).toEqual([expect.stringContaining("25565"), expect.stringContaining("25567"), expect.stringContaining("25568")]);
-    fireEvent.click(screen.getByLabelText("203.0.113.10:25567"));
-    fireEvent.click(within(opts[1]!).getByRole("button", { name: "Make primary" }));
-    fireEvent.click(screen.getByRole("button", { name: /Save ports/ }));
-    expect(await screen.findByText(/Ports saved/)).toBeTruthy();
-    expect(inputs(bodies, "admin.servers.updateAllocations")[0]).toEqual({ uuid: GAME, allocationIds: [3, 1] });
+    fireEvent.click(screen.getByTestId("add-port"));
+    const sel = (await screen.findByLabelText("Free ports on this node")) as HTMLSelectElement;
+    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual([expect.stringContaining("25567"), expect.stringContaining("25568")]);
+    fireEvent.change(sel, { target: { value: sel.options[1]!.value } });
+    fireEvent.click(screen.getByTestId("add-port-submit"));
+    expect(await screen.findByText(/Port 25568 added/)).toBeTruthy();
+    expect(inputs(bodies, "admin.servers.addPort")[0]).toEqual({ uuid: GAME, allocationId: 4 });
+  });
+
+  it("poorten: nieuwe poort aanmaken; een ongeldig nummer kan niet", async () => {
+    const { bodies } = renderWithTrpc(<AddPortButton server={await loadServer()} compact />, admin);
+    fireEvent.click(screen.getByRole("button", { name: "Add a port to SMP" }));
+    fireEvent.click(await screen.findByTestId("add-port-new"));
+    const nr = await screen.findByLabelText("Port number");
+    fireEvent.change(nr, { target: { value: "70000" } });
+    expect((screen.getByTestId("add-port-submit") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(nr, { target: { value: "8123" } });
+    fireEvent.change(screen.getByLabelText("Protocol"), { target: { value: "tcp" } });
+    fireEvent.click(screen.getByTestId("add-port-submit"));
+    expect(await screen.findByText(/Port 8123 added/)).toBeTruthy();
+    expect(inputs(bodies, "admin.servers.addPort")[0]).toEqual({ uuid: GAME, port: 8123, protocol: "tcp" });
+  });
+
+  it("poorten: primair maken en weghalen; de laatste poort blijft", async () => {
+    const base = await loadServer();
+    const { unmount } = renderWithTrpc(<PortsCard server={base} />, admin);
+    expect((screen.getByRole("button", { name: /Remove port 25565/ }) as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+    const two = { ...base, allocations: [...base.allocations, { ...base.allocations[0]!, id: 3, port: 25567, primary: false }] };
+    const r = renderWithTrpc(<PortsCard server={two} />, admin);
+    fireEvent.click(screen.getByRole("button", { name: "Make port 25567 the primary port" }));
+    await screen.findByText(/Ports saved/);
+    expect(inputs(r.bodies, "admin.servers.updateAllocations")[0]).toEqual({ uuid: GAME, allocationIds: [3, 1] });
+    fireEvent.click(screen.getByRole("button", { name: /Remove port 25567/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(inputs(r.bodies, "admin.servers.updateAllocations")[1]).toEqual({ uuid: GAME, allocationIds: [1] }));
   });
 
   it("verplaatsen naar een andere node: bevestigen en transfer aanroepen", async () => {

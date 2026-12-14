@@ -51,20 +51,22 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
     );
   }
   const s = server.data;
+  const manage = (testId: string, className?: string) =>
+    me.data?.isAdmin && me.data.totpVerified ? (
+      <Button asChild variant="outline" size="sm" className={className} data-testid={testId}>
+        <Link href={`/admin/servers/${s.uuid}`}>
+          <Shield /> {t.adminServer.manage}
+        </Link>
+      </Button>
+    ) : null;
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="space-y-4">
-        <div className={cn("flex items-center justify-between gap-3 md:justify-end", !(me.data?.isAdmin && me.data.totpVerified) && "md:hidden")}>
-          <BackLink className="md:hidden" />
-          {me.data?.isAdmin && me.data.totpVerified && (
-            <Button asChild variant="outline" size="sm" data-testid="admin-manage">
-              <Link href={`/admin/servers/${s.uuid}`}>
-                <Shield /> {t.adminServer.manage}
-              </Link>
-            </Button>
-          )}
+        <div className="flex items-center justify-between gap-3 md:hidden">
+          <BackLink />
+          {manage("admin-manage-mobile")}
         </div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
             <span className="relative grid size-12 shrink-0 place-items-center rounded-2xl border border-border bg-card text-primary shadow-card sm:size-14">
               <span aria-hidden className={`absolute inset-0 -z-10 rounded-2xl blur-xl ${s.status === "online" ? "bg-success/30" : "bg-primary/10"}`} />
@@ -83,6 +85,11 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
                 </span>
               </div>
             </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 max-md:hidden">
+            {/* Hier zet de console vanaf lg de powerknoppen neer (PowerBar in server-view.tsx). */}
+            <div id="server-actions" className="max-lg:hidden" />
+            {manage("admin-manage")}
           </div>
         </div>
         <ServerTabs server={s} />

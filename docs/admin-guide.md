@@ -90,7 +90,7 @@ Breadcrumbs (**Admin › hub › tab**) are in the top bar, and on a phone above
 
 Opening one server (`/admin/servers/<uuid>`) replaces the sidebar with the submenus of that server: General, Resources & node, Network &
 access, Template & variables, Sleep mode (when the template supports it), Notifications, and Reinstall & delete. On a phone they are tabs
-above the page. Admins also find these submenus under **Admin** in the sidebar of the normal server page.
+above the page. Click the server name in the sidebar to switch to another server. Admins also find these submenus under **Admin** in the sidebar of the normal server page.
 
 Dots stay on the main item: **Settings** when a panel update is waiting (and on *Panel updates* inside it), **Nodes** when a node runs
 older code, **Mail** when the mail server is unreachable or its last system check failed.
@@ -210,6 +210,11 @@ Create servers for any user and choose node, template, limits and ports. You can
 owner, ports and variables, suspend a server with a reason, switch its template (optionally reinstalling),
 reinstall, delete, or **transfer** it to another node (see [multi-node.md](multi-node.md)). A toggle controls whether a game
 server may have domains attached.
+
+**Adding a port:** click the **+** next to the address of a game server (in the list, on a card, on the server page, or under
+**Network & access**). Pick a free port of the node, or create a new one by typing its number. The port works after a restart of the
+server. Ports the node itself uses (daemon, SFTP, and 80/443 on a node with domains) are refused. Under **Network & access** you can
+also remove a port or make it the primary one. Forward new ports in your router unless the node does that with UPnP.
 
 The list has a **Table / Cards** switch (remembered per browser). **Cards** shows the same cards as the Panel overview (status,
 address, CPU, memory and disk with the CPU sparkline) plus the owner; search, filters and *Load more* work in both views. Bulk

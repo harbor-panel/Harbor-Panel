@@ -1,11 +1,13 @@
 "use client";
 import { hostNodes } from "@/app/_lib/nodes";
-import { Ban, CheckCircle2, Clock, LayoutGrid, List, Play, Plus, RotateCw, Search, Square, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, Clock, LayoutGrid, List, Play, Plus, RotateCw, Search, SlidersHorizontal, Square, X, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { PowerAction, ServerSummary } from "@panel/api";
 import { trpc } from "@/lib/trpc";
+import { AddPortButton } from "@/app/_components/admin/add-port";
 import { CopyButton } from "@/app/_components/copy-button";
+import { powerAvailability } from "@/app/_components/power-buttons";
 import { QueryError } from "@/app/_components/query-error";
 import { ServerCard } from "@/app/_components/server-card";
 import { StatusBadge } from "@/app/_components/status-badge";
@@ -79,6 +81,8 @@ export function AdminServersList() {
   // Sparklines alleen in de kaartweergave en alleen voor draaiende servers (in één aanroep, max 200), zoals op het overzicht.
   const runningUuids = cards ? items.filter((s) => isRunning(s.status)).map((s) => s.uuid).sort().slice(0, 200) : [];
   const sparks = trpc.servers.statsSparklines.useQuery({ uuids: runningUuids }, { enabled: runningUuids.length > 0, refetchInterval: sparkEvery, placeholderData: (prev) => prev, retry: false });
+  const [showFilters, setShowFilters] = useState(false);
+  const filtersId = useId();
   const filtered = !!q || Object.values(f).some((v) => v !== undefined);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -120,11 +124,15 @@ export function AdminServersList() {
 
   return (
     <div className="space-y-4" data-testid="admin-servers">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="relative w-full max-w-xs">
+      <div className="grid grid-cols-2 items-end gap-2.5 md:grid-cols-3 xl:flex">
+        <div className="relative col-span-2 md:col-span-3 xl:min-w-48 xl:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder={l.search} aria-label={l.search} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
+        <Button variant="outline" className="md:hidden" aria-expanded={showFilters} aria-controls={filtersId} onClick={() => setShowFilters((x) => !x)} data-testid="toggle-filters">
+          <SlidersHorizontal /> {l.filters}
+        </Button>
+        <div id={filtersId} className={cn("col-span-2 grid grid-cols-2 gap-2.5 max-md:order-last md:contents", !showFilters && "max-md:hidden")}>
         <FilterSelect label={l.filterOwner} value={f.ownerId ?? ""} onChange={(v) => setFilter("ownerId", v, Number)} any={l.any}>
           {users.data?.items.map((u) => (
             <option key={u.id} value={u.id}>
@@ -154,7 +162,8 @@ export function AdminServersList() {
           <option value="true">{l.onlySuspended}</option>
           <option value="false">{l.notSuspended}</option>
         </FilterSelect>
-        <div role="group" aria-label={l.viewLabel} className="inline-flex rounded-lg border border-input bg-card/40 p-0.5 sm:ml-auto" data-testid="admin-servers-view">
+        </div>
+        <div role="group" aria-label={l.viewLabel} className="inline-flex rounded-lg border border-input bg-card/40 p-0.5 justify-self-end" data-testid="admin-servers-view">
           {(
             [
               ["table", l.viewTable, List],
@@ -166,13 +175,19 @@ export function AdminServersList() {
               type="button"
               aria-pressed={view === v}
               onClick={() => pickView(v)}
-              className={cn("inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors md:h-8", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors md:h-8", view === v ? "bg-admin/15 text-admin" : "text-muted-foreground hover:text-foreground")}
             >
               <Icon className="size-4" aria-hidden /> {text}
             </button>
           ))}
         </div>
       </div>
+
+      {filtered && (
+        <Button size="sm" variant="ghost" onClick={() => (setSearch(""), setF({}))} data-testid="clear-filters">
+          <X /> {t.overview.clearFilters}
+        </Button>
+      )}
 
       {selected.size > 0 && !pending && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-2" data-testid="bulk-bar">
@@ -282,7 +297,7 @@ export function AdminServersList() {
                     <td className="px-4 py-3">
                       <Checkbox aria-label={l.selectRow(s.name)} checked={selected.has(s.uuid)} onChange={() => toggle(s.uuid)} />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="min-w-36 px-4 py-3">
                       <Link href={`/admin/servers/${s.uuid}`} className="font-medium hover:underline">
                         {s.name}
                       </Link>
@@ -307,7 +322,7 @@ export function AdminServersList() {
                       {s.templateName}
                       <div className="text-xs text-muted-foreground">{s.nodeName}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       {s.primaryAddress ? (
                         <span className="inline-flex items-center gap-1">
                           <code className="font-mono text-xs">{s.primaryAddress}</code>
@@ -316,6 +331,7 @@ export function AdminServersList() {
                       ) : (
                         <span className="text-muted-foreground">–</span>
                       )}
+                      {s.type === "game" && <AddPortButton server={s} compact className="align-middle" />}
                       {(s.pendingDomains?.length ?? 0) > 0 && (
                         <div className="mt-1">
                           <Badge variant="warning" title={s.pendingDomains!.join(", ")} data-testid="pending-domains-badge">
@@ -329,17 +345,17 @@ export function AdminServersList() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <Button size="icon" variant="ghost" title={l.start} aria-label={`${l.start} ${s.name}`} disabled={busy} onClick={() => quick("start", s.uuid)}>
+                        <Button size="icon" variant="ghost" title={l.start} aria-label={`${l.start} ${s.name}`} disabled={busy || !powerAvailability(s.status).start} onClick={() => quick("start", s.uuid)}>
                           <Play />
                         </Button>
-                        <Button size="icon" variant="ghost" title={l.stop} aria-label={`${l.stop} ${s.name}`} disabled={busy} onClick={() => quick("stop", s.uuid)}>
+                        <Button size="icon" variant="ghost" title={l.stop} aria-label={`${l.stop} ${s.name}`} disabled={busy || !powerAvailability(s.status).stop} onClick={() => quick("stop", s.uuid)}>
                           <Square />
                         </Button>
-                        <Button size="icon" variant="ghost" title={l.restart} aria-label={`${l.restart} ${s.name}`} disabled={busy} onClick={() => quick("restart", s.uuid)}>
+                        <Button size="icon" variant="ghost" title={l.restart} aria-label={`${l.restart} ${s.name}`} disabled={busy || !powerAvailability(s.status).restart} onClick={() => quick("restart", s.uuid)}>
                           <RotateCw />
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => ask(s.suspended ? "unsuspend" : "suspend", [s.uuid])}>
-                          {s.suspended ? l.unsuspend : l.suspend}
+                        <Button size="icon" variant="ghost" title={s.suspended ? l.unsuspend : l.suspend} aria-label={`${s.suspended ? l.unsuspend : l.suspend} ${s.name}`} disabled={busy} onClick={() => ask(s.suspended ? "unsuspend" : "suspend", [s.uuid])}>
+                          {s.suspended ? <CheckCircle2 /> : <Ban />}
                         </Button>
                       </div>
                     </td>
@@ -371,8 +387,8 @@ function LoadMore({ onClick, busy, text }: { onClick: () => void; busy: boolean;
 
 function FilterSelect({ label, value, onChange, any, children }: { label: string; value: string | number; onChange: (v: string) => void; any: string; children: React.ReactNode }) {
   return (
-    <label className="w-40 space-y-1.5 text-sm font-medium">
-      <span>{label}</span>
+    <label className="min-w-0 space-y-1 xl:w-32">
+      <span className="text-xs text-muted-foreground">{label}</span>
       <Select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{any}</option>
         {children}

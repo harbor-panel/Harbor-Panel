@@ -97,7 +97,7 @@ describe("zijbalk", () => {
     const n = within(sb).getByRole("navigation", { name: "Server management sections" });
     const cur = await within(n).findByRole("link", { name: "Resources & node" });
     expect(cur.getAttribute("aria-current")).toBe("page");
-    expect(within(n).getByTestId("server-nav-back").getAttribute("href")).toBe("/admin/servers");
+    expect(within(sb).getByTestId("server-nav-back").getAttribute("href")).toBe("/admin/servers");
     expect(within(n).getAllByTestId("nav-group-toggle").map((x) => x.textContent)).toEqual(["Server", "Configuration"]);
     expect(within(n).queryByRole("link", { name: "Nodes" })).toBeNull();
   });

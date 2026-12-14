@@ -148,6 +148,23 @@
 @utility pr-safe { padding-right: env(safe-area-inset-right); }
 @utility scrollbar-none { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 
+/* Zijbalkmenu: vervaagt onderaan zolang er nog meer onder staat (het vlakje schuift weg op het eind). */
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent) transparent;
+}
+@supports (animation-timeline: scroll()) {
+  .nav-scroll {
+    animation: nav-fade linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@property --nav-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes nav-fade {
+  from { --nav-fade: 2.5rem; mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nav-fade)), transparent); }
+  to { --nav-fade: 0px; mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nav-fade)), transparent); }
+}
+
 /* Zachte, bewegende achtergrond (zelfde familie als de standaard-sitepagina's) */
 .app-bg {
   position: fixed;
@@ -162,13 +179,13 @@
   height: 50vmax;
   border-radius: 50%;
   filter: blur(80px);
-  opacity: 0.2;
+  opacity: 0.1;
   animation: drift 26s ease-in-out infinite alternate;
 }
 .app-bg i:nth-child(1) { background: var(--primary); top: -25vmax; left: -15vmax; }
-.app-bg i:nth-child(2) { background: color-mix(in oklab, var(--primary) 40%, #22d3ee); bottom: -30vmax; right: -20vmax; animation-duration: 32s; opacity: 0.22; }
-:root:not(.dark) .app-bg i { opacity: 0.14; }
-:root:not(.dark) .app-bg i:nth-child(2) { opacity: 0.1; }
+.app-bg i:nth-child(2) { background: color-mix(in oklab, var(--primary) 40%, #22d3ee); bottom: -30vmax; right: -20vmax; animation-duration: 32s; opacity: 0.1; }
+:root:not(.dark) .app-bg i { opacity: 0.09; }
+:root:not(.dark) .app-bg i:nth-child(2) { opacity: 0.07; }
 
 .brand-gradient {
   background-image: linear-gradient(135deg, var(--primary), color-mix(in oklab, var(--primary) 45%, #22d3ee));

@@ -28,23 +28,24 @@ export function UpdateNotices() {
   return (
     <div className="space-y-3" data-testid="update-notices">
       {!!s.panelUpdates && (
-        <Alert variant="info" data-testid="panel-update-notice">
+        <Alert variant="info" className="items-center" data-testid="panel-update-notice">
           <ArrowUpCircle className="size-4" />
+          <div className="min-w-0 flex-1">
           <AlertTitle>
             {t.panelUpdate(s.panelUpdates)}
             {s.currentVersion && s.latestVersion ? <span className="ml-2 font-mono text-xs font-normal text-muted-foreground" data-testid="panel-update-versions">{`${s.currentVersion} → ${s.latestVersion}`}</span> : null}
           </AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 truncate">{s.latest ? t.panelUpdateText(s.latest.message || short(s.latest.sha)) : null}</span>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/admin/settings/updates">{t.toUpdates}</Link>
-            </Button>
-          </AlertDescription>
+          <AlertDescription className="truncate">{s.latest ? t.panelUpdateText(s.latest.message || short(s.latest.sha)) : null}</AlertDescription>
+          </div>
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Link href="/admin/settings/updates">{t.toUpdates}</Link>
+          </Button>
         </Alert>
       )}
       {nodes.length > 0 && (
         <Alert variant="warning" data-testid="node-update-notice">
           <ArrowUpCircle className="size-4" />
+          <div className="min-w-0 flex-1">
           <AlertTitle>{t.nodesOutdated(nodes.length)}</AlertTitle>
           <AlertDescription className="space-y-2">
             <p>{t.nodesOutdatedText(nodes.map((n) => n.name).join(", "))}</p>
@@ -56,6 +57,7 @@ export function UpdateNotices() {
               ))}
             </div>
           </AlertDescription>
+          </div>
         </Alert>
       )}
     </div>

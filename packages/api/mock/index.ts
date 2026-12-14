@@ -1330,7 +1330,26 @@ export function createMock(): Implementation {
           x.owner = user(input.ownerId);
           return ok;
         },
-        updateAllocations: () => ok,
+        updateAllocations: ({ input }) => {
+          const x = srv(input.uuid);
+          for (const a of x.allocations) Object.assign(a, { serverUuid: null, primary: false });
+          x.allocations = input.allocationIds.map((aid, i) => Object.assign(db.allocations.find((a) => a.id === aid) ?? notFound("allocation"), { serverUuid: x.uuid, primary: i === 0 }));
+          x.primaryAddress = x.allocations[0] ? `${x.allocations[0].ip}:${x.allocations[0].port}` : null;
+          return ok;
+        },
+        addPort: ({ input }) => {
+          const x = srv(input.uuid);
+          const ip = x.allocations[0]?.ip ?? "203.0.113.10";
+          let a = db.allocations.find((y) => (input.allocationId !== undefined ? y.id === input.allocationId : y.nodeId === x.node.id && y.ip === ip && y.port === input.port));
+          if (a?.serverUuid) throw new TRPCError({ code: "CONFLICT", message: `ALLOCATION_IN_USE: ${a.port}` });
+          if (!a) {
+            a = { id: id(), nodeId: x.node.id, ip, port: input.port!, serverUuid: null, primary: false, role: "game", protocol: input.protocol, label: null };
+            db.allocations.push(a);
+          }
+          Object.assign(a, { serverUuid: x.uuid, primary: x.allocations.length === 0 });
+          x.allocations = [...x.allocations, a];
+          return a;
+        },
         delete: ({ input }) => ((db.servers = db.servers.filter((x) => x.uuid !== input.uuid)), ok),
         transfer: () => ({ ok: true as const, dns: { switched: [], manual: [], notPropagated: [] }, warnings: [] }),
         transferStatus: () => null,

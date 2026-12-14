@@ -1,9 +1,9 @@
 "use client";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Gamepad2, Globe, Languages, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, User, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronsUpDown, Gamepad2, Globe, Languages, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import type { Me } from "@panel/api";
+import type { Me, ServerDetail, ServerSummary } from "@panel/api";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { BrandMark, ProductVersion } from "@/app/_components/branding";
@@ -23,7 +23,7 @@ import { OnboardingTour } from "@/app/_components/onboarding/tour";
 import { LoginPrompt } from "@/app/_components/account/login-prompt";
 import { useAdminServerNav, useServerAdminGroup } from "@/app/_components/admin/server-sections";
 import { useServerNav, type ServerNav } from "@/app/_components/server/server-tabs";
-import { STATUS_DOT, StatusBadge } from "@/app/_components/status-badge";
+import { STATUS_DOT } from "@/app/_components/status-badge";
 import { Skeleton } from "@/app/_components/ui/skeleton";
 import { statusLabel } from "@/app/_lib/format";
 
@@ -89,8 +89,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             fullBleed ? "flex min-h-0 flex-col p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3" : "mx-auto max-w-7xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8",
           )}
         >
-          {/* Vraag na het inloggen: een balk boven de inhoud, niet over knoppen heen. */}
-          {!fullBleed && <LoginPrompt me={me} />}
+          {/* Vraag na het inloggen: alleen op de startpagina, zodat hij op andere pagina's de inhoud niet omlaag duwt. */}
+          {pathname === "/" && <LoginPrompt me={me} />}
           {children}
         </main>
       </div>
@@ -187,9 +187,25 @@ function AdminBanner({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+/**
+ * Broodkruimels inclusief de open server: Mijn servers › SMP › Bestanden, of in Beheer Beheer › Servers › SMP › Algemeen.
+ * Dezelfde query's als de zijbalk (gedeelde cache).
+ */
+export function useCrumbs(isAdmin: boolean): Crumb[] {
+  const { crumbs, workspace, pathname } = useNav(isAdmin);
+  const admin = workspace === "admin";
+  const own = useServerNav(admin ? "" : pathname);
+  const adminNav = useAdminServerNav(admin ? pathname : "");
+  const nav = adminNav ?? own;
+  if (!nav?.server) return crumbs;
+  const section = nav.groups.flatMap((g) => g.items).find((i) => i.active);
+  return [...crumbs, { label: nav.server.name, href: `${adminNav ? "/admin" : ""}/servers/${nav.uuid}` }, ...(section ? [{ label: section.label, href: section.href }] : [])];
+}
+
 function TopBar({ me, collapsed, onToggle }: { me: Me; collapsed: boolean; onToggle: () => void }) {
   const t = useT();
-  const { crumbs, workspace } = useNav(me.isAdmin);
+  const { workspace } = useNav(me.isAdmin);
+  const crumbs = useCrumbs(me.isAdmin);
   const admin = workspace === "admin";
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
@@ -323,18 +339,23 @@ function SidebarBody({ me, collapsed, inDrawer = false }: { me: Me; collapsed: b
           {admin && !inDrawer && <AdminBanner collapsed={collapsed} />}
         </div>
       )}
+      {/* De server en de weg terug blijven staan als het menu scrolt. */}
+      {serverNav && (
+        <div className="shrink-0 px-2.5 pt-2.5">
+          <ServerNavHeader nav={serverNav} adminPage={!!adminNav} collapsed={collapsed} touch={inDrawer} />
+        </div>
+      )}
       <nav
-        className="scrollbar-none flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-2.5"
+        className={cn("nav-scroll flex-1 overflow-y-auto overflow-x-hidden p-2.5", serverNav ? "space-y-2.5" : "space-y-4")}
         aria-label={adminNav ? t.adminServer.sectionsLabel : serverNav ? t.server.tabsLabel : admin ? `${t.nav.menu}: ${t.shell.ws.admin}` : t.nav.menu}
         data-testid="nav-groups"
         data-context={serverNav ? "server" : undefined}
       >
-        {serverNav && <ServerNavHeader nav={serverNav} back={adminNav ? "/admin/servers" : "/"} collapsed={collapsed} touch={inDrawer} />}
         {groups.map((g, i) => (
-          <Group key={`${workspace}-${g.id}`} group={g} workspace={workspace} first={i === 0} collapsed={collapsed} touch={inDrawer} admin={admin} open={collapsed || !!g.flat || isOpen(g.id)} onToggle={() => toggle(g.id)} />
+          <Group key={`${workspace}-${g.id}`} group={g} workspace={workspace} first={i === 0} collapsed={collapsed} touch={inDrawer} dense={!!serverNav} admin={admin} open={collapsed || !!g.flat || isOpen(g.id)} onToggle={() => toggle(g.id)} />
         ))}
       </nav>
-      <div className={cn("space-y-2 border-t p-2.5", admin ? "border-admin/35" : "border-border")}>
+      <div className={cn("space-y-2 border-t", inDrawer ? "p-2.5" : "p-2", admin ? "border-admin/35" : "border-border")}>
         {inDrawer ? (
           <div className="space-y-3 p-1.5">
             <div className="flex items-center justify-between gap-3">
@@ -354,12 +375,11 @@ function SidebarBody({ me, collapsed, inDrawer = false }: { me: Me; collapsed: b
           </div>
         ) : (
           <>
-            <div className={cn("flex items-center gap-2", collapsed ? "flex-col" : "justify-between px-1")}>
+            <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>
+              <UserMenu me={me} sidebar collapsed={collapsed} />
               <ThemeToggle />
               {!collapsed && <LocaleSwitcher />}
             </div>
-            <UserMenu me={me} sidebar collapsed={collapsed} />
-            {!collapsed && <ProductVersion className="px-1.5" />}
           </>
         )}
       </div>
@@ -367,14 +387,14 @@ function SidebarBody({ me, collapsed, inDrawer = false }: { me: Me; collapsed: b
   );
 }
 
-function Group({ group, workspace, first, collapsed, touch, admin, open, onToggle }: { group: NavGroup; workspace: Workspace; first: boolean; collapsed: boolean; touch: boolean; admin: boolean; open: boolean; onToggle: () => void }) {
+function Group({ group, workspace, first, collapsed, touch, dense, admin, open, onToggle }: { group: NavGroup; workspace: Workspace; first: boolean; collapsed: boolean; touch: boolean; /** Lager per regel: het servermenu is lang en moet op een laptopscherm passen. */ dense: boolean; admin: boolean; open: boolean; onToggle: () => void }) {
   const t = useT().shell.groups;
   const titleId = `nav-grp-${group.id}${touch ? "-m" : ""}`;
   const listId = `${titleId}-list`;
   if (!group.items.length) return null;
   const dot = !open ? group.items.find((i) => i.dot)?.dot : undefined;
   return (
-    <div role="group" aria-labelledby={titleId} className="space-y-1" data-testid="nav-group" data-group={group.id} data-tour={`nav-group-${workspace}-${group.id}`}>
+    <div role="group" aria-labelledby={titleId} className={dense ? "space-y-0.5" : "space-y-1"} data-testid="nav-group" data-group={group.id} data-tour={`nav-group-${workspace}-${group.id}`}>
       {collapsed || group.flat ? (
         <>
           <div id={titleId} className="sr-only">
@@ -403,9 +423,9 @@ function Group({ group, workspace, first, collapsed, touch, admin, open, onToggl
         </button>
       )}
       {open && (
-        <ul id={listId} className="space-y-0.5">
+        <ul id={listId} className={dense ? undefined : "space-y-0.5"}>
           {group.items.map((it) => (
-            <NavRow key={it.href} item={it} workspace={workspace} collapsed={collapsed} touch={touch} admin={admin} />
+            <NavRow key={it.href} item={it} workspace={workspace} collapsed={collapsed} touch={touch} dense={dense} admin={admin} />
           ))}
         </ul>
       )}
@@ -413,15 +433,28 @@ function Group({ group, workspace, first, collapsed, touch, admin, open, onToggl
   );
 }
 
-/** Kop van de servernavigatie: terug naar alle servers, en de open server met zijn status. */
-function ServerNavHeader({ nav, back, collapsed, touch }: { nav: ServerNav; back: string; collapsed: boolean; touch: boolean }) {
+/** Onderdelen die elke server van hetzelfde type heeft: daar kom je na een wissel weer op uit. */
+const SAME_SECTION = /^\/(stats|files|databases|backups|schedules|uptime|settings|users|resources|network|software|notifications)$/;
+
+/** Waar een wissel naar `target` heen gaat: hetzelfde onderdeel als dat bij elke server van dit type bestaat, anders de startpagina ervan. */
+export function switchServerHref(pathname: string, current: Pick<ServerDetail, "uuid" | "type">, target: Pick<ServerSummary, "uuid" | "type" | "isOwner">, adminPage: boolean): string {
+  const base = `${adminPage ? "/admin" : ""}/servers/`;
+  const rest = pathname.startsWith(base + current.uuid) ? pathname.slice(base.length + current.uuid.length).replace(/\/$/, "") : "";
+  // Op een gedeelde server kan een onderdeel ontbreken: dan liever de startpagina dan een foutmelding.
+  return base + target.uuid + (target.type === current.type && (adminPage || target.isOwner) && SAME_SECTION.test(rest) ? rest : "");
+}
+
+/** Kop van de servernavigatie: terug naar alle servers, en de open server met zijn status en een menu om te wisselen. */
+function ServerNavHeader({ nav, adminPage, collapsed, touch }: { nav: ServerNav; adminPage: boolean; collapsed: boolean; touch: boolean }) {
   const t = useT();
   const s = nav.server;
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
   const Icon = s?.type === "web" ? Globe : Gamepad2;
   return (
-    <div className="space-y-2" data-testid="server-nav">
+    <div className="space-y-1.5" data-testid="server-nav">
       <Link
-        href={back}
+        href={adminPage ? "/admin/servers" : "/"}
         aria-label={collapsed ? t.server.allServers : undefined}
         title={collapsed ? t.server.allServers : undefined}
         className={cn(
@@ -434,34 +467,73 @@ function ServerNavHeader({ nav, back, collapsed, touch }: { nav: ServerNav; back
         <ArrowLeft className="size-4 shrink-0" aria-hidden />
         {!collapsed && <span className="truncate">{t.server.allServers}</span>}
       </Link>
-      {collapsed ? (
-        <div className="relative mx-auto grid size-9 place-items-center rounded-lg border border-border bg-card text-primary" title={s ? `${s.name} · ${statusLabel(s.status)}` : undefined} data-testid="server-nav-card">
-          <Icon className="size-4.5" aria-hidden />
-          {s && <span className={cn("absolute -right-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background", STATUS_DOT[s.status])} aria-hidden />}
-          {s && <span className="sr-only">{`${s.name} · ${statusLabel(s.status)}`}</span>}
-        </div>
-      ) : (
-        <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2 shadow-card" data-testid="server-nav-card">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-4" aria-hidden />
-          </span>
-          {s ? (
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="truncate text-sm font-semibold leading-tight" title={s.name}>
-                {s.name}
-              </div>
-              <StatusBadge status={s.status} lastSeenAt={s.lastSeenAt} className="px-1.5 text-[11px]" />
-            </div>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild disabled={!s}>
+          {collapsed ? (
+            <button type="button" className="relative mx-auto grid size-9 place-items-center rounded-lg border border-border bg-card text-primary" title={s ? `${s.name} · ${statusLabel(s.status)}` : undefined} data-testid="server-nav-card">
+              <Icon className="size-4.5" aria-hidden />
+              {s && <span className={cn("absolute -right-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background", STATUS_DOT[s.status])} aria-hidden />}
+              {s && <span className="sr-only">{`${s.name} · ${statusLabel(s.status)}. ${t.server.switchServer}`}</span>}
+            </button>
           ) : (
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-4 w-16" />
-            </div>
+            <button
+              type="button"
+              title={t.server.switchServer}
+              className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left shadow-card outline-none transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="server-nav-card"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="size-4" aria-hidden />
+              </span>
+              {s ? (
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold leading-tight">{s.name}</span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className={cn("size-1.5 rounded-full", STATUS_DOT[s.status])} aria-hidden /> {statusLabel(s.status)}
+                  </span>
+                </span>
+              ) : (
+                <span className="min-w-0 flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3 w-16" />
+                </span>
+              )}
+              <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="sr-only">{t.server.switchServer}</span>
+            </button>
           )}
-        </div>
-      )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="max-h-[min(24rem,60dvh)] w-64 overflow-y-auto" data-testid="server-switcher">
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t.server.otherServers}</DropdownMenuLabel>
+          {s && open && <OtherServers current={s} adminPage={adminPage} pathname={pathname} />}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
+}
+
+/** De andere servers in het wisselmenu (pas opgehaald als het open gaat): in Beheer alle servers, anders de eigen en gedeelde. */
+function OtherServers({ current, adminPage, pathname }: { current: ServerDetail; adminPage: boolean; pathname: string }) {
+  const t = useT();
+  const list = trpc.servers.list.useQuery(adminPage ? { all: true } : undefined, { staleTime: 10_000 });
+  if (!list.data)
+    return list.error ? null : (
+      <div className="p-2">
+        <Skeleton className="h-8" />
+      </div>
+    );
+  const others = list.data.filter((x) => x.uuid !== current.uuid).sort((a, b) => a.name.localeCompare(b.name));
+  if (!others.length) return <p className="px-2.5 py-2 text-sm text-muted-foreground">{t.server.noOtherServers}</p>;
+  return others.map((x) => (
+    <DropdownMenuItem key={x.uuid} asChild>
+      <Link href={switchServerHref(pathname, current, x, adminPage)} data-testid="switch-server">
+        {x.type === "web" ? <Globe /> : <Gamepad2 />}
+        <span className="min-w-0 flex-1 truncate">{x.name}</span>
+        <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[x.status])} aria-hidden />
+        <span className="sr-only">{statusLabel(x.status)}</span>
+      </Link>
+    </DropdownMenuItem>
+  ));
 }
 
 /** Kleine stip in de navigatie; de tekst is voor schermlezers en als tooltip. */
@@ -473,7 +545,7 @@ function NavDot({ label, className }: { label: string; className?: string }) {
   );
 }
 
-function NavRow({ item, workspace, collapsed, touch, admin }: { item: NavItem; workspace: Workspace; collapsed: boolean; touch: boolean; admin: boolean }) {
+function NavRow({ item, workspace, collapsed, touch, dense, admin }: { item: NavItem; workspace: Workspace; collapsed: boolean; touch: boolean; dense: boolean; admin: boolean }) {
   const Icon = item.icon;
   return (
     <li>
@@ -486,14 +558,15 @@ function NavRow({ item, workspace, collapsed, touch, admin }: { item: NavItem; w
         data-tour={item.tour ?? `nav-${workspace}-${item.id}`}
         data-nav-id={item.id}
         className={cn(
-          "flex items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-          touch ? "min-h-11" : "min-h-9",
+          "relative flex items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+          touch ? "min-h-11" : dense ? "min-h-[1.875rem]" : "min-h-9",
           collapsed && "justify-center px-0",
-          item.active ? (admin ? "bg-admin/15 text-admin" : "bg-primary/15 text-primary") : "text-foreground/80 hover:bg-accent",
+          item.active ? (admin ? "bg-admin/15 text-admin" : "bg-primary/15 text-primary") : "text-foreground/75 hover:bg-accent hover:text-foreground",
         )}
       >
+        {item.active && <span className={cn("absolute inset-y-1.5 left-0 w-[3px] rounded-full", admin ? "bg-admin" : "bg-primary")} aria-hidden />}
         <span className="relative shrink-0">
-          <Icon className="size-4.5" aria-hidden />
+          <Icon className={dense && !touch ? "size-4" : "size-4.5"} aria-hidden />
           {item.dot && collapsed && <NavDot label={item.dot} className="absolute -right-1 -top-1" />}
         </span>
         {!collapsed && <span className="truncate">{item.label}</span>}
@@ -546,7 +619,7 @@ function UserMenu({ me, sidebar = false, collapsed = false }: { me: Me; sidebar?
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className={cn("gap-2", sidebar ? cn("h-11 w-full justify-start px-2", collapsed && "justify-center") : "h-10 px-1.5 sm:px-2")}
+          className={cn("gap-2", sidebar ? cn("h-10 min-w-0 justify-start px-1.5", collapsed ? "w-full justify-center" : "flex-1") : "h-10 px-1.5 sm:px-2")}
           aria-label={t.nav.userMenu}
           data-testid="user-menu"
         >
@@ -590,6 +663,10 @@ function UserMenu({ me, sidebar = false, collapsed = false }: { me: Me; sidebar?
         <DropdownMenuItem onSelect={() => logout.mutate()} disabled={logout.isPending} data-testid="logout">
           <LogOut /> {t.nav.logout}
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>
+          <ProductVersion />
+        </DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
   );

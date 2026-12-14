@@ -6,6 +6,22 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- Admins can add a port to a game server with a **+** next to its address: pick a free port of the node or create a new one. It is in
+  the server list, on the cards, on the server page and under **Network & access**, where you can also remove a port or make it primary.
+- **My servers** has a search field and a filter for running and stopped servers.
+- Click the server name in the sidebar to switch to another server; you stay on the same part when the other server has it.
+- The path at the top shows the open server and part, and every step is a link.
+
+### Changed
+
+- The menu of a server is more compact, so **Users** and **Settings** are visible without scrolling on a normal laptop screen.
+- The power buttons are next to the server name, and the status is no longer repeated.
+- Cards, the admin dashboard and the admin server list are tidier; on a phone the filters fold away. Start, stop and restart in the
+  admin list are only active when they make sense.
+- The question to add a second way to sign in only shows on **My servers**, and the checklist only on the admin dashboard.
+
 ## [0.15.4] - 2026-12-14
 
 ### Added

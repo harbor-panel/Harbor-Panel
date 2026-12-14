@@ -39,7 +39,10 @@ The sidebar (on a phone: the menu button at the top left) has three groups:
 - **Usage and billing**: **Usage**, and when your panel uses them **Plans** and **Billing**.
 - **Account and API**: **Account** (profile, 2FA, passkeys, sessions, notifications, push) and **API** (API keys and the REST API).
 
-The bar at the top shows where you are. Click a group heading to fold it away. Press Ctrl/Cmd+K to jump anywhere.
+Search **My servers** by name, address, type or owner, or show only running or stopped servers. Inside a server the sidebar shows
+the parts of that server; click its name there to switch to another server (you stay on the same part when you can).
+
+The bar at the top shows where you are, including the open server; every step is a link. Click a group heading to fold it away. Press Ctrl/Cmd+K to jump anywhere.
 
 Admins also have a second workspace, **Admin**, with its own sidebar and an orange stripe across the top; they switch with
 **Panel | Admin** in the top bar. In **Panel** an admin sees only their own servers, like everyone else. See the

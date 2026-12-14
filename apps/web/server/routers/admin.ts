@@ -174,6 +174,46 @@ export async function assignAllocations(tx: Tx, serverId: number, ids: number[])
   }
 }
 
+/** Zet de poorten van een server (eerste = primair) en stuurt de nieuwe spec naar de daemon; faalt die, dan rolt de transactie terug. */
+async function applyAllocations(tx: Tx, b: Awaited<ReturnType<typeof mustServer>>, ids: number[]) {
+  const allocs = await checkAllocations(tx, ids, b.node.id, b.server.id);
+  assertTemplatePorts(b.template, allocs);
+  await assignAllocations(tx, b.server.id, ids);
+  const spec = buildServerSpec({
+    uuid: b.server.uuid,
+    template: b.template,
+    variables: await serverVariables(b.server.id),
+    limits: limitsOf(b.server),
+    allocations: allocs.map((a, i) => ({ ip: a.ip, port: a.port, protocol: a.protocol, isPrimary: i === 0 })),
+    skipInstall: true,
+    sleep: sleepOf(b.server), autoRestart: autoRestartOf(b.server), imagePolicy: imagePolicyOf(b.server),
+  });
+  await call(() => daemonFor(b.node).updateServer(b.server.uuid, spec));
+  return allocs;
+}
+
+/** De allocation voor een getypte poort, op het IP van de primaire poort van de server: een bestaande vrije, of een nieuwe. */
+async function findOrCreatePort(tx: Tx, b: Awaited<ReturnType<typeof mustServer>>, port: number, protocol: "tcp" | "udp" | "both"): Promise<number> {
+  const n = b.node;
+  // Deze poorten gebruikt de node zelf: de server zou niet meer kunnen starten.
+  const reserved = [n.daemonPort, n.sftpPort, ...(n.supportsDomains ? [80, 443, n.publicPort] : [])];
+  if (reserved.includes(port)) throw bad(`PORT_RESERVED: ${port}`);
+  const onNode = await tx.select().from(schema.allocations).where(eq(schema.allocations.nodeId, n.id));
+  const ip = (b.allocations.find((a) => a.isPrimary) ?? b.allocations[0] ?? onNode[0])?.ip;
+  if (!ip) throw bad("NO_FREE_ALLOCATIONS");
+  // 0.0.0.0 bezet de poort op elk adres van de node.
+  const clash = onNode.find((a) => a.port === port && a.serverId !== null && (a.ip === ip || a.ip === "0.0.0.0" || ip === "0.0.0.0"));
+  if (clash) throw new TRPCError({ code: "CONFLICT", message: `ALLOCATION_IN_USE: ${port}` });
+  const existing = onNode.find((a) => a.port === port && a.ip === ip);
+  if (existing) {
+    if (existing.protocol !== protocol) await tx.update(schema.allocations).set({ protocol }).where(eq(schema.allocations.id, existing.id));
+    return existing.id;
+  }
+  const [row] = await tx.insert(schema.allocations).values({ nodeId: n.id, ip, port, protocol }).onConflictDoNothing().returning({ id: schema.allocations.id });
+  if (!row) throw new TRPCError({ code: "CONFLICT", message: `ALLOCATION_IN_USE: ${port}` });
+  return row.id;
+}
+
 /** Verwijdert een server bij de daemon, de routes, de databases en uit de database; `log` draait vlak voor het DB-delete. */
 export async function deleteServerFully(b: ServerBundle, log: (dbFailed: string[]) => Promise<void>): Promise<void> {
   // Een Velocity-proxy die verdwijnt: de backends terug naar niet-forwarding, anders zijn ze niet meer direct bereikbaar.
@@ -523,28 +563,26 @@ export const admin = {
       const b = await mustServer(input.uuid);
       if (b.server.type === "game" && input.allocationIds.length === 0) throw bad("ALLOCATION_REQUIRED");
       if (b.server.type === "web" && input.allocationIds.length > 0) throw bad("WEB_HAS_NO_ALLOCATIONS");
-      const vars = await serverVariables(b.server.id);
       // De Bedrock-poort (Geyser) blijft bij de server; die schakelt de eigenaar via servers.setBedrock.
       const bedrockId = b.allocations.find((a) => a.id === b.server.bedrockAllocationId)?.id;
       const allocationIds = bedrockId !== undefined && !input.allocationIds.includes(bedrockId) ? [...input.allocationIds, bedrockId] : input.allocationIds;
-      await getDb().transaction(async (tx) => {
-        const allocs = await checkAllocations(tx, allocationIds, b.node.id, b.server.id);
-        assertTemplatePorts(b.template, allocs);
-        await assignAllocations(tx, b.server.id, allocationIds);
-        const spec = buildServerSpec({
-          uuid: b.server.uuid,
-          template: b.template,
-          variables: vars,
-          limits: limitsOf(b.server),
-          allocations: allocs.map((a, i) => ({ ip: a.ip, port: a.port, protocol: a.protocol, isPrimary: i === 0 })),
-          skipInstall: true,
-          sleep: sleepOf(b.server), autoRestart: autoRestartOf(b.server), imagePolicy: imagePolicyOf(b.server),
-        });
-        // Binnen de transactie: faalt de daemon, dan blijft de database ongewijzigd.
-        await call(() => daemonFor(b.node).updateServer(b.server.uuid, spec));
-      });
+      await getDb().transaction((tx) => applyAllocations(tx, b, allocationIds));
       await logActivity({ action: "admin.server.allocations", userId: uid(ctx), serverId: b.server.id, metadata: { from: b.allocations.map((a) => a.id), to: input.allocationIds }, ip: ctx.ip, ctx });
       return ok;
+    },
+
+    addPort: async ({ input, ctx }) => {
+      const b = await mustServer(input.uuid);
+      if (b.server.type === "web") throw bad("WEB_HAS_NO_ALLOCATIONS");
+      const current = [...b.allocations].sort((x, y) => Number(y.isPrimary) - Number(x.isPrimary)).map((a) => a.id);
+      const added = await getDb().transaction(async (tx) => {
+        const id = input.allocationId ?? (await findOrCreatePort(tx, b, input.port!, input.protocol));
+        if (current.includes(id)) throw new TRPCError({ code: "CONFLICT", message: `ALLOCATION_IN_USE: ${id}` });
+        const allocs = await applyAllocations(tx, b, [...current, id]);
+        return allocs.find((a) => a.id === id)!;
+      });
+      await logActivity({ action: "admin.server.allocations", userId: uid(ctx), serverId: b.server.id, metadata: { from: current, to: [...current, added.id], port: added.port }, ip: ctx.ip, ctx });
+      return { id: added.id, nodeId: added.nodeId, ip: added.ip, port: added.port, serverUuid: b.server.uuid, primary: current.length === 0, role: "game" as const, protocol: added.protocol, label: null };
     },
 
     delete: async ({ input, ctx }) => {

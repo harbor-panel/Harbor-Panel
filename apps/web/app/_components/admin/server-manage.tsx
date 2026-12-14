@@ -6,6 +6,7 @@ import type { Limits as LimitsT, ServerDetail, UserPublic } from "@panel/api";
 import { DiscordId, Limits } from "@panel/api/schemas";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { AddPortButton } from "@/app/_components/admin/add-port";
 import { AdminError, Field } from "@/app/_components/admin/nodes";
 import { MotdPreview } from "@/app/_components/admin/settings";
 import { QueryError } from "@/app/_components/query-error";
@@ -178,67 +179,88 @@ export function OwnerCard({ server }: { server: ServerDetail }) {
   );
 }
 
-/** Poorten via admin.servers.updateAllocations; alleen game-servers. De eerste is primair. */
+/** Poorten van een game-server: toevoegen (vrij of nieuw), primair maken en weghalen; elke actie werkt meteen. */
 export function PortsCard({ server }: { server: ServerDetail }) {
   const t = useT();
+  const a = t.adminServer;
   const invalidate = useInvalidateServer(server.uuid);
   const utils = trpc.useUtils();
-  const list = trpc.admin.allocations.list.useQuery({ nodeId: server.node.id });
-  const initial = useMemo(() => [...server.allocations].sort((a, b) => Number(b.primary) - Number(a.primary)).map((a) => a.id), [server.allocations]);
-  const [ids, setIds] = useState<number[]>(initial);
+  const [confirm, setConfirm] = useState<number | null>(null);
+  const ports = useMemo(() => [...server.allocations].sort((x, y) => Number(y.primary) - Number(x.primary)), [server.allocations]);
   const save = trpc.admin.servers.updateAllocations.useMutation({
     onSuccess: () => Promise.all([invalidate(), utils.admin.allocations.list.invalidate({ nodeId: server.node.id })]),
+    onSettled: () => setConfirm(null),
   });
-  const options = (list.data ?? []).filter((a) => a.serverUuid === null || a.serverUuid === server.uuid);
-  const toggle = (id: number) => (setIds((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])), save.reset());
-  const primary = (id: number) => (setIds((c) => [id, ...c.filter((x) => x !== id)]), save.reset());
-  const changed = ids.join() !== initial.join();
+  const set = (ids: number[]) => save.mutate({ uuid: server.uuid, allocationIds: ids });
+  const ids = ports.map((p) => p.id);
+  // De Bedrock-poort hoort bij Geyser en gaat via de pagina Bedrock; die telt hier niet als gewone poort.
+  const games = ports.filter((p) => p.role !== "bedrock").length;
   return (
     <Card data-testid="ports-card">
-      <CardHeader>
-        <CardTitle className="text-base">{t.adminServer.portsTitle}</CardTitle>
-        <CardDescription>{t.adminServer.portsText}</CardDescription>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0 flex-1 basis-60 space-y-1.5">
+          <CardTitle className="text-base">{a.portsTitle}</CardTitle>
+          <CardDescription>{a.portsText}</CardDescription>
+        </div>
+        <AddPortButton server={server} />
       </CardHeader>
       <CardContent className="space-y-3">
-        {!list.data ? (
-          <Skeleton className="h-16" />
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {options.map((a) => {
-              const idx = ids.indexOf(a.id);
-              return (
-                <div key={a.id} className={cn("flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm", idx >= 0 && "border-primary/50 bg-primary/5")} data-testid="port-option">
-                  <Checkbox id={`port-${a.id}`} checked={idx >= 0} onChange={() => toggle(a.id)} />
-                  <label htmlFor={`port-${a.id}`} className="flex-1 cursor-pointer font-mono">
-                    {a.ip}:{a.port}
-                  </label>
-                  {a.serverUuid === server.uuid && idx < 0 && <Badge variant="secondary">{t.adminServer.current}</Badge>}
-                  {idx === 0 && (
-                    <Badge>
-                      <Star /> {t.createForm.primary}
-                    </Badge>
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {ports.map((p) => (
+            <li key={p.id} className="flex min-h-12 flex-wrap items-center gap-2 px-3 py-1.5 text-sm" data-testid="port-row">
+              <code className="font-mono">
+                {p.ip}:{p.port}
+              </code>
+              <span className="text-xs text-muted-foreground">{[t.ports[p.protocol], p.label].filter(Boolean).join(" · ")}</span>
+              {p.primary && (
+                <Badge>
+                  <Star /> {t.createForm.primary}
+                </Badge>
+              )}
+              {p.role === "bedrock" && <Badge variant="secondary">{a.portsBedrock}</Badge>}
+              {p.role !== "bedrock" && (
+                <span className="ml-auto flex items-center gap-1">
+                  {confirm === p.id ? (
+                    <>
+                      <span className="text-sm">{a.portsRemoveConfirm(p.port)}</span>
+                      <Button size="sm" variant="destructive" disabled={save.isPending} onClick={() => set(ids.filter((x) => x !== p.id))}>
+                        {save.isPending && <Spinner />} {a.portsRemoveGo}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
+                        {t.common.cancel}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {!p.primary && (
+                        <Button variant="ghost" size="sm" disabled={save.isPending} aria-label={a.portsMakePrimary(p.port)} onClick={() => set([p.id, ...ids.filter((x) => x !== p.id)])}>
+                          <Star /> {t.createForm.makePrimary}
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        disabled={save.isPending || games <= 1}
+                        title={games <= 1 ? a.portsNeedOne : a.portsRemove(p.port)}
+                        aria-label={a.portsRemove(p.port)}
+                        onClick={() => (save.reset(), setConfirm(p.id))}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </>
                   )}
-                  {idx > 0 && (
-                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => primary(a.id)}>
-                      {t.createForm.makePrimary}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-            {options.length === 0 && <p className="text-sm text-muted-foreground">{t.createForm.noPorts}</p>}
-          </div>
-        )}
-        {ids.length === 0 && <p className="text-xs text-destructive">{t.adminServer.portsNeedOne}</p>}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
         {save.error && <AdminError error={save.error} />}
         {save.isSuccess && (
           <p className="text-sm text-success" role="status">
-            {t.adminServer.portsSaved}
+            {a.portsSaved}
           </p>
         )}
-        <Button onClick={() => save.mutate({ uuid: server.uuid, allocationIds: ids })} disabled={!changed || ids.length === 0 || save.isPending}>
-          {save.isPending && <Spinner />} {t.adminServer.portsSave}
-        </Button>
       </CardContent>
     </Card>
   );

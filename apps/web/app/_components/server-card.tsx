@@ -4,6 +4,7 @@ import { Clock, Gamepad2, Globe, Moon, Package, Play, Unplug, Wrench } from "luc
 import Link from "next/link";
 import type { ServerSummary, StatsSparkline } from "@panel/api";
 import { trpc } from "@/lib/trpc";
+import { AddPortButton } from "@/app/_components/admin/add-port";
 import { CopyButton } from "@/app/_components/copy-button";
 import { ImageUpdateBadge } from "@/app/_components/image-updates";
 import { powerAvailability } from "@/app/_components/power-buttons";
@@ -62,14 +63,17 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
   const ramLimit = server.limits.ramMb * 1024 * 1024;
   const diskLimit = server.limits.diskMb * 1024 * 1024;
 
+  const fullAdmin = !!(me.data?.isAdmin && me.data.totpEnabled && me.data.totpVerified);
+  const closedPorts = me.data?.isAdmin ? (server.closedPorts?.length ?? 0) : 0;
+  const hasBadges = server.imageUpdate.available || !!server.maintenance || (server.pendingDomains?.length ?? 0) > 0 || closedPorts > 0 || !!server.plan;
   const tone = STATUS_TONE[server.status];
   const canStart = server.isOwner && !server.suspended && powerAvailability(server.status).start && server.status !== "sleeping";
   return (
     <Card ref={viewRef} className="group relative flex flex-col gap-4 overflow-hidden p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 sm:p-5" data-testid="server-card" data-status={server.status} onMouseEnter={prefetch} onFocus={prefetch} onTouchStart={prefetch} style={{ "--tone": tone } as CSSProperties}>
       <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-[var(--tone)] to-transparent opacity-80" />
       <span aria-hidden className={cn("pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-[var(--tone)] blur-3xl transition-opacity", running ? "opacity-20 group-hover:opacity-30" : "opacity-[0.07]")} />
-      <div className="relative flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-muted/70 text-[var(--tone)]">
             <Icon className="size-5" />
           </span>
@@ -88,8 +92,10 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
             )}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:w-full sm:flex-col sm:items-end sm:gap-1">
-          <StatusBadge status={server.status} lastSeenAt={server.lastSeenAt} />
+        <StatusBadge status={server.status} lastSeenAt={server.lastSeenAt} className="shrink-0" />
+      </div>
+      {hasBadges && (
+        <div className="relative -mt-1 flex flex-wrap items-center gap-1.5" data-testid="card-badges">
           <ImageUpdateBadge info={server.imageUpdate} />
           {server.maintenance && (
             <Badge variant="warning" data-testid="maintenance-badge">
@@ -103,9 +109,9 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
             </Badge>
           )}
           {/* Laatste bereikbaarheidstest: poorten dicht van buitenaf (niet blokkerend, uitleg op de serverpagina). Alleen voor beheerders. */}
-          {me.data?.isAdmin && (server.closedPorts?.length ?? 0) > 0 && (
+          {closedPorts > 0 && (
             <Badge variant="warning" title={server.closedPorts!.join(", ")} data-testid="closed-ports-badge">
-              <Unplug /> {t.portCheck.badge(server.closedPorts!.length)}
+              <Unplug /> {t.portCheck.badge(closedPorts)}
             </Badge>
           )}
           {server.plan && (
@@ -114,7 +120,7 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
             </Badge>
           )}
         </div>
-      </div>
+      )}
 
       <div className="relative flex min-h-9 items-center gap-1 rounded-lg border border-border bg-background/40 px-3 text-sm">
         {server.primaryAddress ? (
@@ -123,8 +129,9 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
             <CopyButton value={server.primaryAddress} label={t.server.copyAddress} className="relative z-10" />
           </>
         ) : (
-          <span className="text-muted-foreground">{t.server.noAddress}</span>
+          <span className="flex-1 text-muted-foreground">{t.server.noAddress}</span>
         )}
+        {fullAdmin && server.type === "game" && <AddPortButton server={server} compact className="relative z-10 -mr-2" />}
       </div>
 
       <div className="relative grid gap-3">

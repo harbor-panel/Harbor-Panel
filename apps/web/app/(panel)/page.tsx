@@ -1,8 +1,12 @@
 "use client";
-import { Plus, Server, User, Users } from "lucide-react";
+import { Plus, Search, Server, User, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { ServerSummary } from "@panel/api";
 import { trpc } from "@/lib/trpc";
+import { cn } from "@/lib/utils";
+import { Input } from "@/app/_components/ui/input";
+import { displayName } from "@/app/_components/user-avatar";
 import { QuotaMeters } from "@/app/_components/quota/quota-meters";
 import { Button } from "@/app/_components/ui/button";
 import { PageHeader } from "@/app/_components/page-header";
@@ -16,6 +20,14 @@ import { isRunning } from "@/app/_lib/format";
 import { useT } from "@/app/_lib/i18n";
 import { useLiveInterval } from "@/app/_lib/realtime/provider";
 import { canCreateMinecraft } from "@/app/_components/onboarding/wizard-state";
+
+const FILTERS = ["all", "running", "stopped"] as const;
+type Filter = (typeof FILTERS)[number];
+
+/** "Draait" is inclusief slaapstand: een slapende server start vanzelf zodra er iemand verbindt. */
+function inFilter(s: ServerSummary, f: Filter): boolean {
+  return f === "all" || (isRunning(s.status) || s.status === "sleeping") === (f === "running");
+}
 
 /** Onthouden keuze "alle servers" (per browser). */
 const ALL_KEY = "panel.overview.all";
@@ -59,6 +71,15 @@ export default function OverviewPage() {
   const quota = trpc.account.quota.useQuery(undefined, { retry: false });
   const canWizard = !!me.data && !quota.isPending && canCreateMinecraft(me.data, quota.data);
   const list = servers.data ?? [];
+  // Zoeken en filteren gebeurt hier in de browser: de lijst is al compleet.
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const counts: Record<Filter, number> = { all: list.length, running: list.filter((s) => inFilter(s, "running")).length, stopped: list.filter((s) => inFilter(s, "stopped")).length };
+  const shown = list.filter((s) => {
+    const hay = `${s.name} ${s.primaryAddress ?? ""} ${s.templateName} ${s.nodeName} ${displayName(s.owner)}`.toLowerCase();
+    return inFilter(s, filter) && words.every((w) => hay.includes(w));
+  });
   const online = list.filter((s) => s.status === "online").length;
   // Sparklines voor alle draaiende servers in één aanroep (elke minuut ververst, zoals de metingen).
   const runningUuids = list.filter((s) => isRunning(s.status)).map((s) => s.uuid).sort();
@@ -109,11 +130,42 @@ export default function OverviewPage() {
           </EmptyState>
         </Card>
       ) : (
+        <>
+          {list.length > 1 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="server-filter">
+              <div className="relative w-full sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.overview.search} aria-label={t.overview.search} className="pl-9" />
+              </div>
+              <div role="group" aria-label={t.overview.filterLabel} className="flex rounded-lg border border-border bg-card/60 p-0.5 max-sm:w-full">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    aria-pressed={filter === f}
+                    onClick={() => setFilter(f)}
+                    className={cn("min-h-10 flex-1 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors sm:min-h-8", filter === f ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+                  >
+                    {t.overview.filters[f]} <span className="tabular-nums opacity-70">{counts[f]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {shown.length === 0 && (
+            <Card className="flex flex-col items-center gap-3 px-4 py-10 text-center text-sm text-muted-foreground" data-testid="no-match">
+              {t.overview.noMatch}
+              <Button variant="outline" size="sm" onClick={() => (setSearch(""), setFilter("all"))}>
+                {t.overview.clearFilters}
+              </Button>
+            </Card>
+          )}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="server-list">
-          {list.map((s) => (
+          {shown.map((s) => (
             <ServerCard key={s.uuid} server={s} sparkline={sparks.data?.[s.uuid]} showOwner={all} lazyStats={all} />
           ))}
         </div>
+        </>
       )}
     </>
   );

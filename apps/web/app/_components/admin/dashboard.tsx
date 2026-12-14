@@ -25,17 +25,19 @@ const TONE: Record<Tone, string> = { ok: "bg-success/12 text-success", warn: "bg
 /** Tegel op het dashboard: status van een onderdeel en een link ernaartoe (data-tour="dash-<id>"). */
 function Stat({ label, value, sub, href, testId, icon: Icon, tone = "neutral" }: { label: string; value: ReactNode; sub?: ReactNode; href?: string; testId: string; icon: LucideIcon; tone?: Tone }) {
   const body = (
-    <Card className="relative h-full overflow-hidden p-3.5 sm:p-4" data-testid={testId} data-tone={tone}>
-      <span className={cn("mb-2 grid size-8 place-items-center rounded-lg sm:size-9", TONE[tone])}>
-        <Icon className="size-4 sm:size-[18px]" aria-hidden />
+    <Card className="flex h-full items-start gap-3 p-3.5 transition-colors group-hover:border-foreground/20 sm:p-4" data-testid={testId} data-tone={tone}>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg max-sm:hidden", TONE[tone])}>
+        <Icon className="size-[18px]" aria-hidden />
       </span>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-lg font-bold leading-tight tabular-nums sm:text-2xl">{value}</div>
-      {sub && <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">{sub}</div>}
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="mt-0.5 text-lg font-bold leading-tight tabular-nums sm:text-xl">{value}</div>
+        {sub && <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">{sub}</div>}
+      </div>
     </Card>
   );
   return href ? (
-    <Link href={href} className="block rounded-2xl outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none" data-tour={`dash-${testId.replace(/^stat-/, "")}`}>
+    <Link href={href} className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none" data-tour={`dash-${testId.replace(/^stat-/, "")}`}>
       {body}
     </Link>
   ) : (
@@ -95,7 +97,7 @@ export function AdminDashboard() {
         <h2 id="dash-tiles" className="sr-only">
           {s.tiles}
         </h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
+        <div className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3", x.features.mail && "xl:grid-cols-4")}>
           <Stat label={d.servers} value={serverCount} sub={serversOnline !== null && s.serversOnline(serversOnline, serverCount)} href="/admin/servers" testId="stat-servers" icon={Server} />
           <Stat
             label={d.nodes}
@@ -145,8 +147,41 @@ export function AdminDashboard() {
         </div>
       </section>
 
+      <section aria-labelledby="dash-quick">
+        <h2 id="dash-quick" className="sr-only">
+          {d.quick}
+        </h2>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button asChild size="sm">
+            <Link href="/admin/servers/new">
+              <Plus /> {d.createServer}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/servers">
+              <Server /> {d.allServers}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/users">
+              <Users /> {d.manageUsers}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/activity">
+              <Activity /> {d.activity}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/settings">
+              <Settings /> {d.settings}
+            </Link>
+          </Button>
+        </div>
+      </section>
+
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{d.nodes}</h2>
+        <h2 className="text-base font-semibold">{d.nodes}</h2>
         {health.length === 0 ? (
           <p className="text-sm text-muted-foreground">{d.noNodes}</p>
         ) : (
@@ -194,7 +229,7 @@ export function AdminDashboard() {
       </section>
 
       <section className="scroll-mt-20 space-y-3" id="alerts">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{d.alerts}</h2>
+        <h2 className="text-base font-semibold">{d.alerts}</h2>
         {alerts.length === 0 ? (
           <Card className="flex items-center gap-3 p-4 text-sm text-muted-foreground" data-testid="no-alerts">
             <span className="grid size-9 place-items-center rounded-xl bg-success/12 text-success">
@@ -232,36 +267,6 @@ export function AdminDashboard() {
 
       <ActiveAlarms />
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{d.quick}</h2>
-        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-          <Button asChild>
-            <Link href="/admin/servers/new">
-              <Plus /> {d.createServer}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/admin/servers">
-              <Server /> {d.allServers}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/admin/users">
-              <Users /> {d.manageUsers}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/admin/activity">
-              <Activity /> {d.activity}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/admin/settings">
-              <Settings /> {d.settings}
-            </Link>
-          </Button>
-        </div>
-      </section>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ServerDetail } from "@panel/api";
 import { UserDetail } from "@/app/_components/admin/user-detail";
@@ -62,6 +62,19 @@ describe("overzicht: standaard je eigen servers, met een knop voor alle servers 
     fireEvent.click(back);
     await waitFor(() => expect(cards()).toBe(own));
     expect(localStorage.getItem("panel.overview.all")).toBeNull();
+  });
+
+  it("zoeken en filteren op status; wissen toont alles weer", async () => {
+    renderWithTrpc(<OverviewPage />, admin);
+    fireEvent.click(await screen.findByRole("button", { name: "Show all servers" }));
+    await waitFor(() => expect(cards()).toBe(3));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "creat blokgenoot" } });
+    expect(cards()).toBe(1);
+    expect(screen.getByText("Creative")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Running/ }));
+    expect(cards()).toBe(0);
+    fireEvent.click(within(screen.getByTestId("no-match")).getByRole("button", { name: "Clear filters" }));
+    expect(cards()).toBe(3);
   });
 
   it("geen knop voor een gewone gebruiker of een admin zonder TOTP, ook niet met een onthouden keuze", async () => {

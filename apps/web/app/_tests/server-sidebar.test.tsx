@@ -3,12 +3,12 @@
  * Serveronderdelen in de zijbalk: één bron (serverTabs) voor de tabbalk (mobiel) en de zijbalk (desktop), ingedeeld in
  * groepen; op een serverpagina vervangt de servernavigatie de gewone groepen, met een link terug naar alle servers.
  */
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Me, Permission } from "@panel/api";
 import { ALL_PERMISSIONS } from "@panel/api/schemas";
 import ServerUsersPage from "@/app/(panel)/servers/[uuid]/users/page";
-import { AppShell } from "@/app/_components/app-shell";
+import { AppShell, switchServerHref } from "@/app/_components/app-shell";
 import { groupServerTabs, SERVER_TAB_GROUPS, serverTabActive, serverTabs, serverUuidFromPath } from "@/app/_components/server/server-tabs";
 import { renderWithTrpc, sessionFor } from "./utils";
 
@@ -88,8 +88,8 @@ describe("zijbalk op een serverpagina", () => {
     shell(`/servers/${CREATIVE}/files`);
     const sb = screen.getByTestId("sidebar");
     const navEl = within(sb).getByRole("navigation", { name: "Server sections" });
-    expect(await within(navEl).findByText("Creative")).toBeTruthy();
-    expect(within(navEl).getByRole("link", { name: "All servers" }).getAttribute("href")).toBe("/");
+    expect(await within(within(sb).getByTestId("server-nav")).findByText("Creative")).toBeTruthy();
+    expect(within(sb).getByRole("link", { name: "All servers" }).getAttribute("href")).toBe("/");
     const files = await within(navEl).findByRole("link", { name: "Files" });
     expect(files.getAttribute("aria-current")).toBe("page");
     expect(files.getAttribute("data-tour")).toBe("server-tab-files");
@@ -99,6 +99,29 @@ describe("zijbalk op een serverpagina", () => {
     expect(titles).toEqual(expect.arrayContaining(["Manage", "Files & data", "Configuration"]));
     // de gewone groepen (Account, API) staan er niet tussen
     expect(within(sb).queryByRole("link", { name: "API" })).toBeNull();
+  });
+
+  it("kruimelpad noemt de server en het onderdeel; met het servermenu wissel je naar een andere server", async () => {
+    nav.path = `/servers/${SMP}/files`;
+    localStorage.setItem("panel.sidebar.collapsed", "0");
+    renderWithTrpc(<AppShell me={me}>inhoud</AppShell>, { session: sessionFor("admin"), locale: "en" });
+    await within(await screen.findByTestId("server-nav")).findByText("SMP");
+    const crumbs = within(screen.getByTestId("breadcrumbs"));
+    await waitFor(() => expect(crumbs.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["My servers", "SMP", "Files"]));
+    expect(crumbs.getByRole("link", { name: "SMP" }).getAttribute("href")).toBe(`/servers/${SMP}`);
+    fireEvent.keyDown(screen.getByTestId("server-nav-card"), { key: "Enter" });
+    const others = await screen.findAllByTestId("switch-server");
+    expect(others.some((x) => x.getAttribute("href")!.startsWith(`/servers/${SMP}`))).toBe(false);
+  });
+
+  it("wisselen houdt het onderdeel vast als de andere server dat ook heeft", () => {
+    const cur = { uuid: SMP, type: "game" as const };
+    const own = { uuid: CREATIVE, type: "game" as const, isOwner: true };
+    expect(switchServerHref(`/servers/${SMP}/files`, cur, own, false)).toBe(`/servers/${CREATIVE}/files`);
+    expect(switchServerHref(`/servers/${SMP}/map`, cur, own, false)).toBe(`/servers/${CREATIVE}`);
+    expect(switchServerHref(`/servers/${SMP}/files`, cur, { ...own, type: "web" }, false)).toBe(`/servers/${CREATIVE}`);
+    expect(switchServerHref(`/servers/${SMP}/files`, cur, { ...own, isOwner: false }, false)).toBe(`/servers/${CREATIVE}`);
+    expect(switchServerHref(`/admin/servers/${SMP}/network`, cur, { ...own, isOwner: false }, true)).toBe(`/admin/servers/${CREATIVE}/network`);
   });
 
   it("buiten een server: de gewone navigatie", async () => {

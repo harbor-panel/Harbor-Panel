@@ -49,7 +49,7 @@ function Cards({ section, server: s }: { section: AdminServerSection; server: Se
     case "network":
       return (
         <>
-          {s.type === "game" && <PortsCard key={`p-${s.allocations.map((a) => a.id).join()}`} server={s} />}
+          {s.type === "game" && <PortsCard key={`p-${s.uuid}`} server={s} />}
           {s.type === "game" && <DomainsAllowedSection uuid={s.uuid} allowed={s.domainsAllowed} nodeSupportsDomains={s.node.supportsDomains} />}
           <TerminalAllowedSection uuid={s.uuid} allowed={s.terminal.serverAllowed} globalEnabled={s.terminal.globalEnabled} />
         </>

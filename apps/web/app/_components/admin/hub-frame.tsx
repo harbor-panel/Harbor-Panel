@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Breadcrumbs } from "@/app/_components/app-shell";
+import { Breadcrumbs, useCrumbs } from "@/app/_components/app-shell";
 import { adminServerUuidFromPath } from "@/app/_components/admin/server-sections";
 import { useNav, type Hub, type HubTab } from "@/app/_components/nav-items";
 import { Input } from "@/app/_components/ui/input";
@@ -20,7 +20,8 @@ import { Select } from "@/app/_components/ui/select";
 import { useT } from "@/app/_lib/i18n";
 
 export function AdminHubFrame({ children }: { children: ReactNode }) {
-  const { hub, crumbs, pathname } = useNav(true);
+  const { hub, pathname } = useNav(true);
+  const crumbs = useCrumbs(true);
   // Binnen één server staan de submenu's van die server in beeld, niet de tabs van de hub.
   const inServer = !!adminServerUuidFromPath(pathname);
   const mobileCrumbs = <Breadcrumbs crumbs={crumbs} admin className="-mt-2 mb-4 md:hidden" testId="breadcrumbs-mobile" />;

@@ -1504,6 +1504,17 @@ export const contract = {
       updateLimits: mutation("admin", server.extend({ limits: s.Limits }), s.Ok),
       updateOwner: mutation("admin", server.extend({ ownerId: s.Id }), s.Ok),
       updateAllocations: mutation("admin", server.extend({ allocationIds: z.array(s.Id) }), s.Ok),
+      /**
+       * Eén poort aan een game-server toevoegen: een vrije allocation van de node (`allocationId`) of een nieuwe poort
+       * (`port`, op het IP van de primaire poort; bestaat die al en is hij vrij, dan wordt die gebruikt). Alles of niets:
+       * faalt de daemon, dan is er ook geen allocation aangemaakt. Fouten: `ALLOCATION_IN_USE`, `PORT_RESERVED`,
+       * `WEB_HAS_NO_ALLOCATIONS`. Werkt na een herstart van de server.
+       */
+      addPort: mutation(
+        "admin",
+        server.extend({ allocationId: s.Id.optional(), port: z.number().int().min(1).max(65535).optional(), protocol: z.enum(["tcp", "udp", "both"]).default("both") }).refine((x) => (x.allocationId === undefined) !== (x.port === undefined), { message: "ALLOCATION_ID_OR_PORT" }),
+        s.Allocation,
+      ),
       delete: mutation("admin", server, s.Ok),
       /**
        * Verplaatsen naar een andere node: stopt de server, kopieert de data (tar-stroom via het panel),
