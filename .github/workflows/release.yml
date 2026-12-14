@@ -118,7 +118,9 @@ jobs:
           ref: ${{ needs.release.outputs.sha }}
       - uses: actions/setup-go@v7
         with:
-          go-version-file: daemon/go.mod
+          # Niet go-version-file: go.mod noemt de minimumversie (1.26.0), zonder beveiligingspatches.
+          go-version: "1.27"
+          check-latest: true
           cache-dependency-path: daemon/go.sum
       - name: Build static binaries
         env:

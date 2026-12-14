@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+          check-latest: true # nieuwste patch, niet de versie die toevallig op de runner staat
           cache-dependency-path: daemon/go.sum
 
       # get.sh (curl | sudo bash) in een kale Debian-container met nep-systemctl/docker; draait ook in make check,
@@ -57,6 +58,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+          check-latest: true # nieuwste patch, niet de versie die toevallig op de runner staat
           cache-dependency-path: daemon/go.sum
       - run: pnpm install --frozen-lockfile --reporter=silent
       - run: make audit
