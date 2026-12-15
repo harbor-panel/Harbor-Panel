@@ -297,7 +297,7 @@ func (m *Manager) Create(sp spec.ServerSpec) (*Server, bool, error) {
 	m.register(s)
 	m.mu.Unlock()
 
-	if sp.Type == "web" {
+	{
 		ctx, cancel := context.WithTimeout(m.ctx, 30*time.Second)
 		if err := m.ensureSiteNetwork(ctx, s.uuid); err != nil {
 			m.log.Warn("site-netwerk", "uuid", s.uuid, "err", err)

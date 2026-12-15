@@ -246,11 +246,8 @@ func (s *Server) launch(sp spec.ServerSpec) error {
 	if err := eng.Remove(ctx, ContainerName(sp.UUID)); err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return fmt.Errorf("oude container verwijderen: %w", err)
 	}
-	if sp.Type == "web" {
-		if err := s.m.ensureSiteNetwork(ctx, sp.UUID); err != nil {
-			return err
-		}
-	} else if err := s.m.ensureServerNetwork(ctx, sp.UUID); err != nil {
+	// Elke server (ook game-servers, bv. LuckPerms in een netwerk) bereikt de MariaDB van de node via zijn eigen netwerk.
+	if err := s.m.ensureSiteNetwork(ctx, sp.UUID); err != nil {
 		return err
 	}
 	id, err := eng.Create(ctx, s.containerConfig(sp))

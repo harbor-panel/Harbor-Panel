@@ -41,11 +41,11 @@ func (m *Manager) ensureSiteNetwork(ctx context.Context, uuid string) error {
 	return nil
 }
 
-// EnsureGameNetwork zorgt voor panel-site-<uuid> van een game-server (zonder MariaDB) en
+// EnsureGameNetwork zorgt voor panel-site-<uuid> van een game-server (met MariaDB, zoals bij websites) en
 // koppelt de container als die draait (een oude container op "bridge" van vóór de
 // netwerkisolatie). Aangeroepen bij het zetten van een http-route.
 func (m *Manager) EnsureGameNetwork(ctx context.Context, uuid string) error {
-	if err := m.ensureServerNetwork(ctx, uuid); err != nil {
+	if err := m.ensureSiteNetwork(ctx, uuid); err != nil {
 		return err
 	}
 	return m.connectGameContainer(ctx, uuid)
@@ -71,7 +71,7 @@ func (m *Manager) connectGameContainer(ctx context.Context, uuid string) error {
 	return nil
 }
 
-// removeSiteNetwork koppelt MariaDB los (alleen websites) en verwijdert het netwerk (alleen als het van ons is).
+// removeSiteNetwork koppelt MariaDB los en verwijdert het netwerk (alleen als het van ons is).
 func (m *Manager) removeSiteNetwork(ctx context.Context, uuid string, web bool) error {
 	name := SiteNetwork(uuid)
 	labels, err := m.eng.NetworkLabels(ctx, name)
@@ -86,7 +86,8 @@ func (m *Manager) removeSiteNetwork(ctx context.Context, uuid string, web bool) 
 	}
 	if !web {
 		_ = m.eng.DisconnectNetwork(ctx, name, ContainerName(uuid))
-	} else if err := m.eng.DisconnectNetwork(ctx, name, m.cfg.MariaDB); err != nil && !errors.Is(err, engine.ErrNotFound) {
+	}
+	if err := m.eng.DisconnectNetwork(ctx, name, m.cfg.MariaDB); err != nil && !errors.Is(err, engine.ErrNotFound) {
 		m.log.Warn("detaching MariaDB failed", "network", name, "err", err)
 	}
 	if err := m.eng.RemoveNetwork(ctx, name); err != nil && !errors.Is(err, engine.ErrNotFound) {
@@ -104,6 +105,10 @@ func (m *Manager) ReconcileNetworks(ctx context.Context) {
 	defer m.reconcileProxyNetworks(ctx)
 	for _, s := range m.List() {
 		if !s.IsWeb() {
+			// MariaDB ook aan het netwerk van game-servers (databases, bv. gedeeld in een Minecraft-netwerk).
+			if err := m.ensureSiteNetwork(ctx, s.uuid); err != nil {
+				m.log.Warn("site-netwerk (game)", "uuid", s.uuid, "err", err)
+			}
 			if st := s.State(); st == "online" || st == "starting" {
 				if err := m.connectGameContainer(ctx, s.uuid); err != nil {
 					m.log.Warn("site-netwerk (game)", "uuid", s.uuid, "err", err)

@@ -53,7 +53,7 @@ func (m *Manager) TempLabels(uuid string) map[string]string { return m.labels(uu
 // container via NAT (en, met het egress-filter aan, alleen als hij is toegestaan).
 func (m *Manager) DBNetwork(ctx context.Context, s *Server, host string) (string, error) {
 	ensure := m.ensureServerNetwork
-	if host == m.cfg.MariaDB && s.IsWeb() {
+	if host == m.cfg.MariaDB {
 		ensure = m.ensureSiteNetwork
 	}
 	if err := ensure(ctx, s.uuid); err != nil {
