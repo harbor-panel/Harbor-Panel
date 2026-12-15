@@ -141,6 +141,20 @@ export const ImportConnectInput = z.object({
     })
     .nullable()
     .default(null),
+  /**
+   * Optioneel: login op de MariaDB/MySQL van de bron (bv. root of een eigen beheeraccount) om de databases van de servers
+   * mee te nemen. Zonder login gebruikt de import per database de gegevens uit de API (wachtwoord en databasehost).
+   * `host`: zoals de nodes van dit panel hem bereiken. Versleuteld bewaard zoals de sleutels.
+   */
+  database: z
+    .object({
+      host: z.string().trim().min(1).max(253),
+      port: z.number().int().min(1).max(65535).default(3306),
+      username: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_.-]+$/),
+      password: z.string().min(1).max(500),
+    })
+    .nullable()
+    .default(null),
 });
 
 export const ImportUserAction = z.enum(["link", "create", "skip"]);
@@ -220,6 +234,8 @@ export const ImportSession = z.object({
   connected: z.boolean(),
   hasClientKey: z.boolean(),
   sftpUsername: z.string().nullable(),
+  /** Login op de databaseserver van de bron (gebruikersnaam@host), of null. */
+  databaseLogin: z.string().nullable().default(null),
   state: z.enum(["ready", "running", "done", "cancelled"]),
   fetchedAt: z.date(),
   defaultNodeId: Id.nullable(),

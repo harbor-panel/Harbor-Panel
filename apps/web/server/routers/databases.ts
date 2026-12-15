@@ -21,7 +21,7 @@ type DbRow = typeof schema.databases.$inferSelect;
 const ok = { ok: true as const };
 const newPassword = () => randomToken(18);
 
-const toDatabase = (d: DbRow, h: HostRow, serverUuid: string) => ({
+const toDatabase = (d: DbRow, h: HostRow, serverUuid: string, sharedFrom: { uuid: string; name: string } | null = null) => ({
   id: d.id,
   serverUuid,
   hostId: h.id,
@@ -32,7 +32,35 @@ const toDatabase = (d: DbRow, h: HostRow, serverUuid: string) => ({
   username: d.username,
   password: decrypt(d.passwordEnc),
   adminerUrl: null,
+  sharedNetwork: d.sharedNetwork,
+  sharedFrom,
 });
+
+/**
+ * De andere servers in het Minecraft-netwerk van deze server (de proxy en zijn backends), of [] als hij in geen netwerk zit.
+ */
+async function networkPeers(serverId: number): Promise<number[]> {
+  const db = getDb();
+  const [asBackend] = await db.select({ proxyId: schema.networkMembers.proxyServerId }).from(schema.networkMembers).where(eq(schema.networkMembers.backendServerId, serverId));
+  const proxyId = asBackend?.proxyId ?? serverId;
+  const backends = await db.select({ id: schema.networkMembers.backendServerId }).from(schema.networkMembers).where(eq(schema.networkMembers.proxyServerId, proxyId));
+  if (!asBackend && backends.length === 0) return [];
+  return [proxyId, ...backends.map((b) => b.id)].filter((id) => id !== serverId);
+}
+
+/** Gedeelde databases van de andere servers in het netwerk: zelfde eigenaar en een host die deze server bereikt. */
+async function sharedFromNetwork(server: { id: number; ownerId: number }, nodeId: number) {
+  const peers = await networkPeers(server.id);
+  if (!peers.length) return [];
+  const rows = await getDb()
+    .select({ d: schema.databases, h: schema.databaseHosts, s: { uuid: schema.servers.uuid, name: schema.servers.name } })
+    .from(schema.databases)
+    .innerJoin(schema.databaseHosts, eq(schema.databaseHosts.id, schema.databases.hostId))
+    .innerJoin(schema.servers, eq(schema.servers.id, schema.databases.serverId))
+    .where(and(inArray(schema.databases.serverId, peers), eq(schema.databases.sharedNetwork, true), eq(schema.servers.ownerId, server.ownerId)))
+    .orderBy(asc(schema.databases.id));
+  return rows.filter((r) => reachableFrom(r.h, nodeId)).map((r) => toDatabase(r.d, r.h, r.s.uuid, r.s));
+}
 
 const mariaError = (e: unknown) => new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `DATABASE_HOST_ERROR: ${(e as Error).message?.slice(0, 300)}`, cause: e });
 
@@ -150,7 +178,14 @@ export const databases: Implementation["databases"] = {
       .innerJoin(schema.databaseHosts, eq(schema.databaseHosts.id, schema.databases.hostId))
       .where(eq(schema.databases.serverId, a.bundle.server.id))
       .orderBy(asc(schema.databases.id));
-    return rows.map((r) => toDatabase(r.d, r.h, input.uuid));
+    return [...rows.map((r) => toDatabase(r.d, r.h, input.uuid)), ...(await sharedFromNetwork(a.bundle.server, a.bundle.node.id))];
+  },
+
+  setShared: async ({ input, ctx }) => {
+    const r = await databaseById(ctx, input.id, true);
+    const [row] = await getDb().update(schema.databases).set({ sharedNetwork: input.shared }).where(eq(schema.databases.id, r.d.id)).returning();
+    await logActivity({ action: input.shared ? "server.database.share" : "server.database.unshare", userId: ctx.session!.userId, serverId: r.a.bundle.server.id, metadata: { name: r.d.name }, ip: ctx.ip, ctx });
+    return toDatabase(row!, r.h, r.uuid);
   },
 
   create: async ({ input, ctx }) => {

@@ -397,7 +397,7 @@ export function createMock(): Implementation {
   const pageOf = <T>(items: T[], limit: number) => ({ items: items.slice(0, limit), nextCursor: items.length > limit ? String(limit) : null });
   const signed = (path: string) => ({ url: `https://node1.test${path}?token=mock`, expiresAt: new Date(Date.now() + 10 * 60_000) });
   const database = (dbId: number, serverUuid: string, name: string): s.Database => ({
-    id: dbId, serverUuid, hostId: 1, hostName: "mariadb", host: "203.0.113.10", port: 3306, name: `s${dbId}_${name}`, username: `u${dbId}_${name}`.slice(0, 32), password: "mock-password", adminerUrl: "https://adminer.test",
+    id: dbId, serverUuid, hostId: 1, hostName: "mariadb", host: "203.0.113.10", port: 3306, name: `s${dbId}_${name}`, username: `u${dbId}_${name}`.slice(0, 32), password: "mock-password", adminerUrl: "https://adminer.test", sharedNetwork: false, sharedFrom: null,
   });
   const appJobs: s.AppJob[] = [];
   const mockJob = (uuid: string, appId: string, adminUser: string | null): s.AppJob => {
@@ -940,6 +940,11 @@ export function createMock(): Implementation {
       create: ({ input }) => {
         const x = database(id(), input.uuid, input.name);
         databases.push(x);
+        return x;
+      },
+      setShared: ({ input }) => {
+        const x = databases.find((y) => y.id === input.id) ?? notFound("database");
+        x.sharedNetwork = input.shared;
         return x;
       },
       move: ({ input }) => {

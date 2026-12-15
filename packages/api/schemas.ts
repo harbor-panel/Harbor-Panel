@@ -714,6 +714,10 @@ export const Database = z.object({
   username: z.string(),
   password: z.string(), // ontsleuteld; alleen met database.manage
   adminerUrl: z.string().nullable(),
+  /** Gedeeld met de andere servers in het Minecraft-netwerk (databases.setShared). */
+  sharedNetwork: z.boolean().default(false),
+  /** Gedeeld door een andere server in het netwerk (alleen-lezen hier); null = van deze server. */
+  sharedFrom: z.object({ uuid: Uuid, name: z.string() }).nullable().default(null),
 });
 export type Database = z.infer<typeof Database>;
 

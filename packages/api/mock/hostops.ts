@@ -26,6 +26,7 @@ const SPARE = { nodeId: 99, name: "node2" };
 
 const SAMPLE: Omit<s.ImportSession, "id" | "kind" | "url" | "fetchedAt" | "hasClientKey" | "sftpUsername"> = {
   connected: true,
+  databaseLogin: null,
   state: "ready",
   defaultNodeId: 1,
   nodes: [{ id: 1, name: "Wings NL", fqdn: "wings.node1.test", sftpPort: 2022 }],

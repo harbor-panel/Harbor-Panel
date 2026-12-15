@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRightLeft, Database as DbIcon, Eye, EyeOff, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Database as DbIcon, Network, Eye, EyeOff, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Database } from "@panel/api";
@@ -165,6 +165,12 @@ function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
     },
   });
   const del = trpc.databases.delete.useMutation({ onSuccess: () => void utils.databases.list.invalidate({ uuid }) });
+  const share = trpc.databases.setShared.useMutation({
+    onSuccess: (next) => utils.databases.list.setData({ uuid }, (cur) => cur?.map((d) => (d.id === next.id ? next : d))),
+  });
+  const server = trpc.servers.get.useQuery({ uuid }, { staleTime: 60_000 });
+  const inNetwork = (server.data?.network.role ?? "none") !== "none";
+  const shared = db.sharedFrom;
   const pma = usePhpMyAdmin();
   // Databases op daemon-beheerde hosts (elke node) staan in phpMyAdmin; externe hosts niet.
   const inPma = !!pma.info?.visible && PMA_DB_RE.test(db.name) && (pma.info.hostIds ?? []).includes(db.hostId);
@@ -192,7 +198,11 @@ function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
             )}
           </div>
         </div>
-        <CardDescription>{t.databases.on(db.hostName)}</CardDescription>
+        <CardDescription>
+          {t.databases.on(db.hostName)}
+          {shared && <span data-testid="db-shared-from"> · {t.databases.sharedFrom(shared.name)}</span>}
+          {!shared && db.sharedNetwork && <span> · {t.databases.sharedOn}</span>}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid gap-2 sm:grid-cols-2">
@@ -203,6 +213,7 @@ function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
           <Field label={t.databases.password} value={db.password} secret />
           <Field label={t.databases.url} value={`mysql://${db.username}:${encodeURIComponent(db.password)}@${db.host}:${db.port}/${db.name}`} secret />
         </div>
+        {!shared && (
         <div className="flex flex-wrap items-center gap-2">
           {confirm === "reset" ? (
             <>
@@ -254,13 +265,19 @@ function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
                   <ArrowRightLeft /> {t.databases.move}
                 </Button>
               )}
+              {(inNetwork || db.sharedNetwork) && (
+                <Button size="sm" variant="outline" onClick={() => share.mutate({ id: db.id, shared: !db.sharedNetwork })} disabled={share.isPending} data-testid="db-share" title={t.databases.shareHint}>
+                  {share.isPending ? <Spinner /> : <Network />} {db.sharedNetwork ? t.databases.unshare : t.databases.share}
+                </Button>
+              )}
               <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirm("delete")}>
                 <Trash2 /> {t.common.delete}
               </Button>
             </>
           )}
         </div>
-        {[reset.error, del.error, move.error].filter(Boolean).map((e, i) => (
+        )}
+        {[reset.error, del.error, move.error, share.error].filter(Boolean).map((e, i) => (
           <p key={i} className="text-sm text-destructive">
             {errorText(e)}
           </p>

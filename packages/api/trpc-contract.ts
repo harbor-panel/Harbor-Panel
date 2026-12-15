@@ -709,6 +709,11 @@ export const contract = {
      * `DATABASE_HOST_NOT_ALLOWED`, BAD_REQUEST `DATABASE_SAME_HOST`, CONFLICT `DATABASE_EXISTS` (naam bestaat al op het doel).
      */
     move: mutation("user", byId.extend({ hostId: s.Id }), s.Database),
+    /**
+     * Database delen met de andere servers in hetzelfde Minecraft-netwerk (proxy en backends van dezelfde eigenaar), bv. één
+     * LuckPerms-database voor het hele netwerk. Die servers zien hem in `databases.list` met `sharedFrom` (alleen-lezen).
+     */
+    setShared: mutation("user", byId.extend({ shared: z.boolean() }), s.Database),
     resetPassword: mutation("user", byId, s.Database),
     delete: mutation("user", byId, s.Ok),
     /** Zijbalk: tonen we phpMyAdmin, welke database-hosts staan erin, en zijn er databases (externe hosts) die er niet in komen? */

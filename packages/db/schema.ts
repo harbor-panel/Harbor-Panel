@@ -715,6 +715,8 @@ export const databases = pgTable("databases", {
   name: text("name").notNull(),
   username: text("username").notNull(),
   passwordEnc: text("password_enc").notNull(),
+  /** Gedeeld met de andere servers in hetzelfde Minecraft-netwerk (proxy + backends, zelfde eigenaar). */
+  sharedNetwork: boolean("shared_network").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("databases_host_name").on(t.hostId, t.name), index("databases_server_idx").on(t.serverId)]);
 
@@ -1404,6 +1406,8 @@ export const importSessions = pgTable("import_sessions", {
   clientKeyEnc: text("client_key_enc"),
   /** SFTP-login op de bron-nodes; wachtwoord versleuteld. */
   sftp: jsonb("sftp").$type<{ username: string; passwordEnc: string; host: string | null; port: number | null }>(),
+  /** Optionele login op de MariaDB/MySQL van de bron (voor het kopiëren van server-databases); gewist zoals de sleutels. */
+  dbLogin: jsonb("db_login").$type<{ host: string; port: number; username: string; passwordEnc: string }>(),
   snapshot: jsonb("snapshot").notNull(),
   mapping: jsonb("mapping").notNull().default({}),
   /** ready | running | done | cancelled */

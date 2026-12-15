@@ -64,6 +64,29 @@ describe("gebruiker: databaseserver kiezen", () => {
     fireEvent.click(screen.getByTestId("db-move-run"));
     await waitFor(() => expect(inputs(bodies, "databases.move")).toEqual([{ id: 7, hostId: 2 }]));
   });
+  it("delen in een Minecraft-netwerk; gedeelde database is alleen-lezen", async () => {
+    const own = { id: 7, serverUuid: SMP, hostId: 1, hostName: "mariadb", host: "h", port: 3306, name: "s_x", username: "u_x", password: "p", adminerUrl: null, sharedNetwork: false, sharedFrom: null };
+    const foreign = { ...own, id: 8, name: "s_lobby", sharedNetwork: true, sharedFrom: { uuid: "11111111-2222-4333-8444-555555555555", name: "Lobby" } };
+    const { bodies } = renderWithTrpc(<DatabaseManager uuid={SMP} />, {
+      session: sessionFor("admin"),
+      locale: "en",
+      patch: (m) => {
+        withHosts([{ id: 1, name: "mariadb", isDefault: true }])(m);
+        (m.databases as { list: unknown }).list = () => [own, foreign];
+        const get = (m.servers as { get: (...a: unknown[]) => Promise<{ network: { role: string } }> }).get;
+        (m.servers as { get: unknown }).get = async (...a: unknown[]) => {
+          const r = await get(...a);
+          return { ...r, network: { ...r.network, role: "backend" } };
+        };
+      },
+    });
+    const cards = await screen.findAllByTestId("database-card");
+    expect(cards[1]!.textContent).toContain("shared by Lobby");
+    expect(cards[1]!.querySelector("[data-testid=db-share]")).toBeNull();
+    expect(cards[1]!.textContent).not.toContain("Delete");
+    fireEvent.click(await screen.findByTestId("db-share"));
+    await waitFor(() => expect(inputs(bodies, "databases.setShared")).toEqual([{ id: 7, shared: true }]));
+  });
   it("één host: geen verplaatsknop", async () => {
     renderWithTrpc(<DatabaseManager uuid={SMP} />, { session: sessionFor("admin"), locale: "en", patch: (m) => (withHosts([{ id: 1, name: "mariadb", isDefault: true }])(m), ((m.databases as { list: unknown }).list = () => [{ id: 7, serverUuid: SMP, hostId: 1, hostName: "mariadb", host: "h", port: 3306, name: "s_x", username: "u_x", password: "p", adminerUrl: null }])) });
     await screen.findByTestId("database-card");

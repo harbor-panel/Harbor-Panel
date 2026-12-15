@@ -91,3 +91,38 @@ describe("databases.move", () => {
     expect(serverId).toBeGreaterThan(0);
   });
 });
+
+describe("databases.setShared (Minecraft-netwerk)", () => {
+  it("gedeelde database verschijnt alleen-lezen bij de andere servers in het netwerk van dezelfde eigenaar", async () => {
+    const mk = async (name: string, port: number, ownerId: number) =>
+      (
+        await admin.api.admin.servers.create({
+          name, ownerId, nodeId: h.localNodeId, templateId: await h.templateId("testgame"),
+          limits: { cpuPct: 100, ramMb: 512, swapMb: 0, diskMb: 1024 }, allocationIds: [await h.allocation(port)], variables: {}, startOnInstall: false,
+        })
+      ).uuid;
+    const backend = await mk("Lobby", 25721, player.id);
+    const foreign = await mk("Vreemd", 25722, helper.id);
+    const idOf = async (u: string) => (await getDb().select().from(schema.servers).where(eq(schema.servers.uuid, u)))[0]!.id;
+    await getDb().insert(schema.networkMembers).values([
+      { proxyServerId: serverId, backendServerId: await idOf(backend), name: "lobby", position: 0 },
+      { proxyServerId: serverId, backendServerId: await idOf(foreign), name: "vreemd", position: 1 },
+    ]);
+    const d = await player.api.databases.create({ uuid, name: "luckperms", hostId: localId });
+    expect(await player.api.databases.list({ uuid: backend })).toEqual([]);
+    await expect(helper.api.databases.setShared({ id: d.id, shared: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await player.api.databases.setShared({ id: d.id, shared: true })).sharedNetwork).toBe(true);
+
+    const seen = await player.api.databases.list({ uuid: backend });
+    expect(seen).toEqual([expect.objectContaining({ id: d.id, name: d.name, username: d.username, password: d.password, sharedNetwork: true, sharedFrom: { uuid, name: "Db" } })]);
+    // eigen lijst van de proxy: gewoon van hemzelf
+    expect((await player.api.databases.list({ uuid })).find((x) => x.id === d.id)!.sharedFrom).toBeNull();
+    // een server van een andere eigenaar in hetzelfde netwerk ziet hem niet
+    expect(await helper.api.databases.list({ uuid: foreign })).toEqual([]);
+
+    await player.api.databases.setShared({ id: d.id, shared: false });
+    expect(await player.api.databases.list({ uuid: backend })).toEqual([]);
+    const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "server.database.unshare")).orderBy(desc(schema.activityLog.id)).limit(1);
+    expect(log!.metadata).toEqual({ name: d.name });
+  });
+});
