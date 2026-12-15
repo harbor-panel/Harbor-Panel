@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.6] - 2026-12-15
+
 ### Added
 
 - A tour on the server page, the first time someone opens a server: where the address, power buttons, console, usage, menu, files,
