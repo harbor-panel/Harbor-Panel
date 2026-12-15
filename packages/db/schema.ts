@@ -424,8 +424,8 @@ export const servers = pgTable("servers", {
   suspendedAt: ts("suspended_at"),
   suspendedReason: text("suspended_reason"),
   domainsAllowed: boolean("domains_allowed").notNull().default(false),
-  /** Webterminal/SSH-shell toegestaan (admin; globaal: setting terminal_enabled). */
-  terminalAllowed: boolean("terminal_allowed").notNull().default(true),
+  /** Webterminal/SSH-shell toegestaan (admin; globaal: setting terminal_enabled). Nieuwe servers: uit tot een admin hem aanzet. */
+  terminalAllowed: boolean("terminal_allowed").notNull().default(false),
   status: serverStatus("status").notNull().default("installing"),
   installedAt: ts("installed_at"),
   /** Automatisch herstarten na een crash; max N herstarts per 10 minuten */
@@ -460,19 +460,19 @@ export const serverVariables = pgTable("server_variables", {
 }, (t) => [primaryKey({ columns: [t.serverId, t.key] })]);
 
 /**
- * Rondleiding bij het eerste gebruik, per gebruiker en per deel (`user` = Panel, `admin` = Beheer). `version` = de
+ * Rondleiding bij het eerste gebruik, per gebruiker en per deel (`user` = Panel, `admin` = Beheer, `server` = serverpagina). `version` = de
  * hoogste stapversie die de gebruiker gezien heeft (doorlopen of overgeslagen); stappen met een hogere versie
  * verschijnen later alsnog. Geen rij = nooit gezien.
  */
 export const userTours = pgTable("user_tours", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  tour: text("tour", { enum: ["user", "admin"] }).notNull(),
+  tour: text("tour", { enum: ["user", "admin", "server"] }).notNull(),
   version: integer("version").notNull(),
   status: text("status", { enum: ["completed", "skipped"] }).notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.userId, t.tour] }),
-  check("user_tours_tour", sql`${t.tour} in ('user', 'admin')`),
+  check("user_tours_tour", sql`${t.tour} in ('user', 'admin', 'server')`),
   check("user_tours_status", sql`${t.status} in ('completed', 'skipped')`),
 ]);
 

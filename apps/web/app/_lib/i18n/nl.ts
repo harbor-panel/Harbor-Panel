@@ -3064,9 +3064,10 @@ export const nl: Dict = {
     },
     admin: {
       serverToggle: "Terminal en SSH",
-      serverToggleText: "Webterminal en SSH-shell voor deze server toestaan (gebruikers hebben ook het terminalrecht nodig).",
+      serverToggleText: "Webterminal en SSH-shell voor deze server toestaan. Bij nieuwe servers staat dit uit tot je het hier aanzet; gebruikers hebben ook het terminalrecht nodig.",
       globalToggle: "Webterminal en SSH-shell",
       globalToggleText: "Uitzetten blokkeert de terminal en SSH-shell voor alle servers. SFTP blijft werken.",
+      allowHere: "Toestaan voor deze server",
       on: "Toegestaan",
       off: "Geblokkeerd",
     },

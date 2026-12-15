@@ -1,10 +1,11 @@
 "use client";
-import { ArrowLeft, Gamepad2, Globe, Shield } from "lucide-react";
+import { ArrowLeft, Gamepad2, GraduationCap, Globe, Shield } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { MaintenanceNotice } from "@/app/_components/maintenance-notice";
+import { startTour } from "@/app/_components/onboarding/tour";
 import { CopyText } from "@/app/_components/copy-button";
 import { QueryError } from "@/app/_components/query-error";
 import { ServerTabs } from "@/app/_components/server/server-tabs";
@@ -64,7 +65,10 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3 md:hidden">
           <BackLink />
-          {manage("admin-manage-mobile")}
+          <div className="flex items-center gap-2">
+            <TourButton />
+            {manage("admin-manage-mobile")}
+          </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
@@ -78,7 +82,11 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
                 <StatusBadge status={s.status} lastSeenAt={s.lastSeenAt} />
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                {s.primaryAddress && <CopyText value={s.primaryAddress} className="text-foreground" />}
+                {s.primaryAddress && (
+                  <span data-tour="server-address">
+                    <CopyText value={s.primaryAddress} className="text-foreground" />
+                  </span>
+                )}
                 <span className="basis-full sm:basis-auto">
                   {s.templateName} · {s.node.name}
                   {!s.isOwner && <> · {t.server.of(displayName(s.owner))}</>}
@@ -89,6 +97,7 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
           <div className="flex flex-wrap items-center justify-end gap-2 max-md:hidden">
             {/* Hier zet de console vanaf lg de powerknoppen neer (PowerBar in server-view.tsx). */}
             <div id="server-actions" className="max-lg:hidden" />
+            <TourButton />
             {manage("admin-manage")}
           </div>
         </div>
@@ -99,6 +108,16 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
       <MaintenanceNotice maintenance={s.maintenance} />
       {children}
     </div>
+  );
+}
+
+/** Rondleiding van de serverpagina opnieuw (ook het doel van de laatste stap). */
+function TourButton() {
+  const t = useT().onb.tour;
+  return (
+    <Button variant="ghost" size="sm" onClick={() => startTour("server")} title={t.paletteServer} data-tour="server-tour" data-testid="server-tour">
+      <GraduationCap /> <span className="max-sm:sr-only">{t.serverButton}</span>
+    </Button>
   );
 }
 

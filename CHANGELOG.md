@@ -6,6 +6,16 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- A tour on the server page, the first time someone opens a server: where the address, power buttons, console, usage, menu, files,
+  backups, users and settings are. It only shows what the user may use, and the **Tour** button at the top starts it again.
+
+### Changed
+
+- The web terminal and SSH shell are off for new servers; an admin turns them on per server under **Network & access**. Existing
+  servers keep their setting.
+
 ## [0.15.5] - 2026-12-15
 
 ### Added

@@ -1530,7 +1530,7 @@ export const contract = {
       /** Opschorten stopt de server; eigenaar en subusers kunnen dan niet starten, schrijven of SFTP'en. Admins wel. */
       /** Domeinen koppelen aan een game-server toestaan (bv. play.example.com of map.example.com). */
       setDomainsAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
-      /** Webterminal/SSH-shell voor deze server toestaan (standaard aan; globaal: settings.terminalEnabled). */
+      /** Webterminal/SSH-shell voor deze server toestaan (nieuwe servers: uit; globaal: settings.terminalEnabled). */
       setTerminalAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
       /** Eigen slaapbericht (tweede MOTD-regel) van deze server; null of leeg = de globale instelling (settings.sleepMotd). */
       setSleepMessage: mutation("admin", server.extend({ message: s.SleepMessage.nullable() }), s.Ok),

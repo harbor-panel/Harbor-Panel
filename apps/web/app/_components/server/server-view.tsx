@@ -98,7 +98,7 @@ export function ServerView({ server }: { server: ServerDetail }) {
       {canRead && <ProblemHelpCard uuid={server.uuid} status={status} />}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="min-w-0">
+        <div className="min-w-0" data-tour="server-console">
           {canRead && isWeb ? (
             <LogViewer
               lines={logs.lines}

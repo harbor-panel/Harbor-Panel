@@ -194,6 +194,13 @@ describe("REST /api/v1", () => {
 });
 
 describe("terminal: token, recht en admin-schakelaars", () => {
+  it("nieuwe server: terminal standaard uit tot een admin hem aanzet", async () => {
+    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: false, serverAllowed: false, globalEnabled: true });
+    await expect(player.api.servers.terminalToken({ uuid })).rejects.toMatchObject({ code: "FORBIDDEN", message: "TERMINAL_DISABLED" });
+    await admin.api.admin.servers.setTerminalAllowed({ uuid, allowed: true });
+    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: true, serverAllowed: true, globalEnabled: true });
+  });
+
   it("eigenaar krijgt een eenmalig terminal-token (purpose, alleen recht terminal); log één keer, niet bij refresh", async () => {
     const t = await player.api.servers.terminalToken({ uuid });
     expect(t.socketUrl).toBe(`wss://node1.test/api/servers/${uuid}/terminal`);

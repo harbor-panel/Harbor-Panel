@@ -72,6 +72,42 @@ describe("rondleiding: stappen en versies", () => {
   });
 });
 
+describe("rondleiding: server", () => {
+  const SMP = "8f6c1a2e-1b2c-4d3e-9f40-a1b2c3d4e5f6";
+  it("stappen passen bij de server: zonder server alleen de algemene, een website geen adres", () => {
+    expect(pendingSteps("server", [], false).map((s) => s.id)).toEqual(["welcome", "stats", "menu", "help"]);
+    const web = pendingSteps("server", [], false, false, { type: "web", hasAddress: false, permissions: ["console.read", "files.read"], tabs: ["console", "files", "domains", "settings"] }).map((s) => s.id);
+    expect(web).toEqual(["welcome", "console", "stats", "menu", "files", "domains", "settings", "help"]);
+    const game = pendingSteps("server", [], false, false, { type: "game", hasAddress: true, permissions: ["power", "console.read"], tabs: ["console", "backups", "users"] }).map((s) => s.id);
+    expect(game).toEqual(["welcome", "address", "power", "console", "stats", "menu", "backups", "users", "help"]);
+  });
+
+  it("start vanzelf op de console van een server, niet op een ander onderdeel; opslaan als deel server", async () => {
+    nav.path = `/servers/${SMP}/files`;
+    const db = sharedTours();
+    renderWithTrpc(<OnboardingTour me={adminMe} />, { session: sessionFor("admin"), locale: "en", patch: db.patch });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(screen.queryByTestId("tour")).toBeNull();
+    cleanup();
+    nav.path = `/servers/${SMP}`;
+    const { bodies } = renderWithTrpc(<OnboardingTour me={adminMe} />, { session: sessionFor("admin"), locale: "en", patch: db.patch });
+    const c = await card();
+    expect(screen.getByTestId("tour").getAttribute("data-tour-id")).toBe("server");
+    expect(within(c).getByRole("heading").textContent).toBe("Your server");
+    fireEvent.click(screen.getByTestId("tour-skip"));
+    await waitFor(() => expect(input(bodies, "account.saveTour")).toEqual([{ tour: "server", version: tourVersion("server"), status: "skipped" }]));
+  });
+
+  it("opnieuw starten buiten een server gaat naar de eerste server", async () => {
+    const db = sharedTours();
+    db.store.set("user", { tour: "user", version: tourVersion("user"), status: "completed", updatedAt: new Date() });
+    renderWithTrpc(<OnboardingTour me={userMe} />, { session: sessionFor("user"), locale: "en", patch: db.patch });
+    await new Promise((r) => setTimeout(r, 100));
+    act(() => startTour("server"));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/servers\/[0-9a-f-]{36}$/)));
+  });
+});
+
 describe("rondleiding", () => {
   it("verschijnt één keer: overslaan wordt per gebruiker opgeslagen en komt op een ander apparaat niet terug", async () => {
     const db = sharedTours();

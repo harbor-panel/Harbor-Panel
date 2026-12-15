@@ -177,6 +177,7 @@ export function createMock(): Implementation {
     subusers: [] as Array<{ serverUuid: string; userId: number; permissions: s.Permission[]; createdAt: Date }>,
     resourceInvites: [] as Array<{ key: string; invite: s.ResourceInvite }>,
     apiKeys: [] as s.ApiKey[],
+    /** Servers zonder webterminal; nieuwe servers komen hier vanzelf in (standaard uit), de voorbeeldservers niet. */
     terminalDisabled: new Set<string>(),
     phpSettings: new Map<string, s.PhpSettings>(),
     admins: ["100000000000000001"],
@@ -426,6 +427,7 @@ export function createMock(): Implementation {
       const uuid = crypto.randomUUID();
       const x = { ...clone(base), uuid, shortId: uuid.slice(0, 8), name: o.name, ownerId: o.ownerId, owner: user(o.ownerId), templateName: t.name, templateSlug: t.slug, status: "installing" as const, limits: o.limits, suspended: null };
       db.servers.push(x);
+      db.terminalDisabled.add(uuid);
       return x;
     },
   });
@@ -434,6 +436,7 @@ export function createMock(): Implementation {
     addServer: (from, o) => {
       const base = db.servers.find((x) => x.uuid === from.uuid)!;
       db.servers.push({ ...clone(base), uuid: o.uuid, shortId: o.uuid.slice(0, 8), name: o.name, ownerId: o.ownerId, owner: user(o.ownerId), status: "installing" as const, limits: o.limits, suspended: null });
+      db.terminalDisabled.add(o.uuid);
     },
     removeServer: (uuid) => void (db.servers = db.servers.filter((x) => x.uuid !== uuid)),
     user,
@@ -621,6 +624,7 @@ export function createMock(): Implementation {
           sleep: { supported: ["paper", "folia", "fabric"].includes(full.slug), enabled: false, idleMinutes: 10, message: null },
         };
         db.servers.push(x);
+        db.terminalDisabled.add(x.uuid);
         finishInstall(x);
         return detail(x, u);
       },
@@ -1320,6 +1324,7 @@ export function createMock(): Implementation {
             installedAt: null, createdAt: new Date(),
           };
           db.servers.push(x);
+          db.terminalDisabled.add(x.uuid);
           finishInstall(x, input.startOnInstall);
           return detail(x, uid(ctx));
         },

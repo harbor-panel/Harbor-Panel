@@ -211,6 +211,10 @@ owner, ports and variables, suspend a server with a reason, switch its template 
 reinstall, delete, or **transfer** it to another node (see [multi-node.md](multi-node.md)). A toggle controls whether a game
 server may have domains attached.
 
+**Terminal:** the web terminal and SSH shell are off for a new server. Turn them on per server under **Network & access ›
+Terminal and SSH**; the owner (and subusers with the `terminal` permission) then get a **Terminal** tab. Servers created before
+0.15.6 keep their setting. The global switch is in **Settings › Terminal and SSH**.
+
 **Adding a port:** click the **+** next to the address of a game server (in the list, on a card, on the server page, or under
 **Network & access**). Pick a free port of the node, or create a new one by typing its number. The port works after a restart of the
 server. Ports the node itself uses (daemon, SFTP, and 80/443 on a node with domains) are refused. Under **Network & access** you can

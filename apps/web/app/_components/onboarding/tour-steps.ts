@@ -6,8 +6,17 @@
  * Een stap wijst naar het eerste zichtbare element uit `targets` (CSS-selectors); is er geen, dan staat de uitleg in
  * het midden (bv. op mobiel, waar de zijbalk in de lade zit, of als een groep ingeklapt is).
  */
-import type { TourId, TourProgress } from "@panel/api";
+import type { Permission, ServerType, TourId, TourProgress } from "@panel/api";
 import type { Dict } from "@/app/_lib/i18n";
+
+/** Wat de serverrondleiding over de open server weet: soort, rechten en de onderdelen die de gebruiker ziet. */
+export interface ServerTourContext {
+  type: ServerType;
+  hasAddress: boolean;
+  permissions: Permission[];
+  /** Sleutels uit `serverTabs` (files, backups, users, …). */
+  tabs: string[];
+}
 
 export interface TourStep {
   id: string;
@@ -15,12 +24,17 @@ export interface TourStep {
   targets: string[];
   /** Alleen voor admins (de laatste stap van Panel verwijst naar Beheer). */
   adminOnly?: boolean;
-  text: (t: Dict["onb"]["tour"]) => { title: string; body: string };
+  /** Alleen als dit klopt voor de open server (serverrondleiding); zonder server valt de stap weg. */
+  when?: (c: ServerTourContext) => boolean;
+  text: (t: Dict["onb"]["tour"], c?: ServerTourContext) => { title: string; body: string };
 }
 
 const nav = (href: string) => [`[data-testid="sidebar"] a[href="${href}"]`];
 /** Hoofditem in de Beheer-zijbalk (data-tour van de shell). */
 const adminNav = (id: string) => [`[data-tour="nav-admin-${id}"]`];
+/** Onderdeel van de open server (zijbalk, of de tabbalk op een smal scherm). */
+const tab = (key: string) => [`[data-tour="server-tab-${key}"]`];
+const hasTab = (key: string) => (c: ServerTourContext) => c.tabs.includes(key);
 
 export const TOUR_STEPS: Record<TourId, TourStep[]> = {
   user: [
@@ -44,15 +58,32 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
     { id: "backups", since: 1, targets: adminNav("backups"), text: (t) => t.admin.backups },
     { id: "dr", since: 1, targets: ['[data-tour="hub-backups-disaster-recovery"]', ...adminNav("backups")], text: (t) => t.admin.dr },
   ],
+  // Op de console van een server, de eerste keer dat iemand een server opent: waar alles staat.
+  server: [
+    { id: "welcome", since: 1, targets: [], text: (t, c) => (c?.type === "web" ? t.server.welcomeWeb : t.server.welcome) },
+    { id: "address", since: 1, targets: ['[data-tour="server-address"]'], when: (c) => c.type === "game" && c.hasAddress, text: (t) => t.server.address },
+    { id: "power", since: 1, targets: ['[data-testid="power-bar"]'], when: (c) => c.permissions.includes("power"), text: (t) => t.server.power },
+    { id: "console", since: 1, targets: ['[data-testid="console-input"]', '[data-tour="server-console"]'], when: (c) => c.permissions.includes("console.read"), text: (t, c) => (c?.type === "web" ? t.server.logs : t.server.console) },
+    { id: "stats", since: 1, targets: ['[data-testid="live-stats"]'], text: (t) => t.server.stats },
+    { id: "menu", since: 1, targets: ['[data-testid="server-nav-card"]'], text: (t) => t.server.menu },
+    { id: "files", since: 1, targets: tab("files"), when: hasTab("files"), text: (t) => t.server.files },
+    { id: "content", since: 1, targets: tab("content"), when: hasTab("content"), text: (t) => t.server.content },
+    { id: "domains", since: 1, targets: tab("domains"), when: hasTab("domains"), text: (t) => t.server.domains },
+    { id: "databases", since: 1, targets: tab("databases"), when: hasTab("databases"), text: (t) => t.server.databases },
+    { id: "backups", since: 1, targets: tab("backups"), when: hasTab("backups"), text: (t) => t.server.backups },
+    { id: "users", since: 1, targets: tab("users"), when: hasTab("users"), text: (t) => t.server.users },
+    { id: "settings", since: 1, targets: tab("settings"), when: hasTab("settings"), text: (t) => t.server.settings },
+    { id: "help", since: 1, targets: ['[data-tour="server-tour"]'], text: (t) => t.server.help },
+  ],
 };
 
 /** Huidige versie van een deel: de hoogste `since`. */
 export const tourVersion = (tour: TourId): number => Math.max(...TOUR_STEPS[tour].map((s) => s.since));
 
 /** Stappen die de gebruiker nog niet gezien heeft (alles als `seen` ontbreekt). */
-export function pendingSteps(tour: TourId, progress: TourProgress[] | undefined, isAdmin: boolean, all = false): TourStep[] {
+export function pendingSteps(tour: TourId, progress: TourProgress[] | undefined, isAdmin: boolean, all = false, server?: ServerTourContext): TourStep[] {
   const seen = all ? 0 : (progress?.find((p) => p.tour === tour)?.version ?? 0);
-  return TOUR_STEPS[tour].filter((s) => s.since > seen && (!s.adminOnly || isAdmin));
+  return TOUR_STEPS[tour].filter((s) => s.since > seen && (!s.adminOnly || isAdmin) && (!s.when || (!!server && s.when(server))));
 }
 
 /** Een element telt als doel als het in de pagina staat en een zichtbaar vlak heeft. */

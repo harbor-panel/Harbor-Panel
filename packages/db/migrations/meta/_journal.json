@@ -470,6 +470,13 @@
       "when": 1797237312233,
       "tag": "0066_flowery_forge",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797318295179,
+      "tag": "0067_past_madame_web",
+      "breakpoints": true
     }
   ]
 }

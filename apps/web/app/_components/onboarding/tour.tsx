@@ -1,10 +1,12 @@
 "use client";
 /**
  * Rondleiding bij het eerste gebruik: spotlight op een element plus een uitlegkaart, of alleen een kaart in het midden
- * als het element er niet is. Twee delen (Panel en Beheer), elk met een eigen versie; wat de gebruiker gezien heeft
+ * als het element er niet is. Drie delen (Panel, Beheer en Server), elk met een eigen versie; wat de gebruiker gezien heeft
  * staat per gebruiker in de database (`account.tours`), zodat hij op een ander apparaat niet terugkomt.
  *
  * Start vanzelf als er ongeziene stappen zijn, niet op de inlog- of setuppagina en niet als er al een dialoog open is.
+ * Het deel Server start op de console van een server (de eerste keer dat iemand een server opent) en toont alleen de
+ * stappen die bij die server en de rechten van de gebruiker passen.
  * Opnieuw starten: `startTour()` (accountpagina, commandopalet).
  *
  * Toegankelijkheid: de kaart is een modale dialoog (focus erin en gevangen, terug naar het vorige element bij sluiten);
@@ -20,7 +22,8 @@ import { Button } from "@/app/_components/ui/button";
 import { isAdminPath } from "@/app/_components/nav-items";
 import { useT } from "@/app/_lib/i18n";
 import { adminServerUuidFromPath } from "@/app/_components/admin/server-sections";
-import { findTarget, isTourBlockedPath, modalOpen, pendingSteps, tourVersion, type TourStep } from "./tour-steps";
+import { serverUuidFromPath, useServerTabs } from "@/app/_components/server/server-tabs";
+import { findTarget, isTourBlockedPath, modalOpen, pendingSteps, tourVersion, type ServerTourContext, type TourStep } from "./tour-steps";
 
 const EVENT = "panel:tour";
 /** Vangnet in deze browser als het opslaan mislukt (offline): niet meteen opnieuw tonen. De database is leidend. */
@@ -49,6 +52,19 @@ interface Active {
   tour: TourId;
   steps: TourStep[];
   index: number;
+  server?: ServerTourContext;
+}
+
+const trimSlash = (p: string) => (p.length > 1 && p.endsWith("/") ? p.slice(0, -1) : p);
+
+/** De open server als het pad precies zijn console is (/servers/<uuid>), met wat de rondleiding erover moet weten. */
+function useServerTour(pathname: string): { uuid: string | null; onConsole: boolean; ctx: ServerTourContext | undefined } {
+  const uuid = isAdminPath(pathname) ? null : serverUuidFromPath(pathname);
+  const q = trpc.servers.get.useQuery({ uuid: uuid ?? "" }, { enabled: !!uuid, retry: false, staleTime: 10_000 });
+  const server = uuid && q.data?.uuid === uuid ? q.data : undefined;
+  const tabs = useServerTabs(server);
+  const ctx = server ? { type: server.type, hasAddress: !!server.primaryAddress, permissions: server.permissions, tabs: tabs.map((x) => x.key) } : undefined;
+  return { uuid, onConsole: !!uuid && trimSlash(pathname) === `/servers/${encodeURIComponent(uuid)}`, ctx };
 }
 
 export function OnboardingTour({ me }: { me: Me }) {
@@ -64,13 +80,19 @@ export function OnboardingTour({ me }: { me: Me }) {
   const dismissed = useRef(new Set<TourId>());
   /** Gevraagd deel dat start zodra we in de juiste werkruimte zijn (na navigeren). */
   const [queued, setQueued] = useState<{ tour: TourId; all: boolean } | null>(null);
+  const srv = useServerTour(pathname);
+  const srvCtx = srv.ctx;
+  const srvKey = srvCtx ? `${srvCtx.type}:${srvCtx.hasAddress}:${srvCtx.permissions.join(",")}:${srvCtx.tabs.join(",")}` : "";
 
   const begin = useCallback(
     (tour: TourId, all: boolean) => {
-      const steps = pendingSteps(tour, all ? [] : tours.data, fullAdmin, all);
-      if (steps.length) setActive({ tour, steps, index: 0 });
+      const server = tour === "server" ? srvCtx : undefined;
+      const steps = pendingSteps(tour, all ? [] : tours.data, fullAdmin, all, server);
+      if (steps.length) setActive({ tour, steps, index: 0, server });
     },
-    [tours.data, fullAdmin],
+    // srvKey: de context opnieuw alleen als er echt iets aan de server veranderd is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tours.data, fullAdmin, srvKey],
   );
 
   // Automatisch: Beheer-deel in Beheer, Panel-deel in Panel; alleen als er niets anders open staat.
@@ -78,24 +100,29 @@ export function OnboardingTour({ me }: { me: Me }) {
     // Binnen één server in Beheer staan de menu-items waar de rondleiding naar wijst niet in de zijbalk.
     if (active || queued || !tours.data || isTourBlockedPath(pathname) || adminServerUuidFromPath(pathname)) return;
     const inAdmin = fullAdmin && isAdminPath(pathname);
-    const tour: TourId = inAdmin ? "admin" : "user";
+    // Op een server: het deel Server (alleen op de console, zodra de server geladen is); de rest wacht tot daarna.
+    if (!inAdmin && srv.uuid && (!srv.onConsole || !srvCtx)) return;
+    const tour: TourId = inAdmin ? "admin" : srv.uuid ? "server" : "user";
     if (dismissed.current.has(tour)) return;
     const local = readLocal(me.user.id, tour);
-    const steps = pendingSteps(tour, tours.data, fullAdmin).filter((s) => s.since > local);
+    const server = tour === "server" ? srvCtx : undefined;
+    const steps = pendingSteps(tour, tours.data, fullAdmin, false, server).filter((s) => s.since > local);
     if (!steps.length) return;
     let cancelled = false;
     const tryStart = () => {
       if (cancelled) return;
       if (modalOpen()) return void (timer = setTimeout(tryStart, 1000));
       dismissed.current.add(tour);
-      setActive({ tour, steps, index: 0 });
+      setActive({ tour, steps, index: 0, server });
     };
     let timer = setTimeout(tryStart, 700);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, queued, tours.data, pathname, fullAdmin, me.user.id]);
+    // srvKey staat voor srvCtx (een nieuw object bij elke render)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, queued, tours.data, pathname, fullAdmin, me.user.id, srv.uuid, srv.onConsole, srvKey]);
 
   // Opnieuw starten (accountpagina, commandopalet): stand wissen en alle stappen tonen.
   useEffect(() => {
@@ -115,6 +142,27 @@ export function OnboardingTour({ me }: { me: Me }) {
   // Een gevraagd deel start in de juiste werkruimte; zo nodig eerst daarheen.
   useEffect(() => {
     if (!queued) return;
+    if (queued.tour === "server") {
+      // Op de console van de open server, anders van de eerste eigen server; zonder server valt er niets te tonen.
+      if (srv.uuid && !srv.onConsole) return void router.push(`/servers/${encodeURIComponent(srv.uuid)}`);
+      if (!srv.uuid) {
+        let gone = false;
+        void utils.servers.list.fetch().then(
+          (list) => {
+            if (gone) return;
+            const first = list[0];
+            if (first) router.push(`/servers/${encodeURIComponent(first.uuid)}`);
+            else setQueued(null);
+          },
+          () => !gone && setQueued(null),
+        );
+        return () => void (gone = true);
+      }
+      if (!srvCtx) return;
+    } else if (srv.uuid && queued.tour === "user") {
+      router.push("/");
+      return;
+    }
     const want = queued.tour === "admin";
     if (want !== isAdminPath(pathname) || (want && adminServerUuidFromPath(pathname))) {
       router.push(want ? "/admin" : "/");
@@ -129,7 +177,9 @@ export function OnboardingTour({ me }: { me: Me }) {
     };
     timer = setTimeout(tryStart, 400);
     return () => clearTimeout(timer);
-  }, [queued, pathname, router, begin]);
+    // srvKey staat voor srvCtx
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, pathname, router, begin, srv.uuid, srv.onConsole, srvKey, utils]);
 
   const finish = useCallback(
     (status: TourStatus, then?: () => void) => {
@@ -152,6 +202,7 @@ export function OnboardingTour({ me }: { me: Me }) {
     <TourCard
       key={`${active.tour}-${step.id}`}
       step={step}
+      server={active.server}
       index={active.index}
       total={active.steps.length}
       tour={active.tour}
@@ -174,7 +225,7 @@ function useTargetRect(step: TourStep): Rect | null {
   const [rect, setRect] = useState<Rect | null>(null);
   useLayoutEffect(() => {
     let el = findTarget(step.targets);
-    el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    el?.scrollIntoView?.({ block: "center", inline: "center" });
     let raf = 0;
     const measure = () => {
       if (!el || !el.isConnected) el = findTarget(step.targets);
@@ -215,9 +266,9 @@ function placeCard(r: Rect, vw: number, vh: number, cardH: number): { top: numbe
   return { left: clampX(r.left), top: clampY(r.top - GAP - PAD - cardH) };
 }
 
-function TourCard({ step, index, total, tour, onBack, onNext, onSkip, onToAdmin }: { step: TourStep; index: number; total: number; tour: TourId; onBack?: () => void; onNext: () => void; onSkip: () => void; onToAdmin?: () => void }) {
+function TourCard({ step, server, index, total, tour, onBack, onNext, onSkip, onToAdmin }: { step: TourStep; server?: ServerTourContext; index: number; total: number; tour: TourId; onBack?: () => void; onNext: () => void; onSkip: () => void; onToAdmin?: () => void }) {
   const t = useT().onb.tour;
-  const text = step.text(t);
+  const text = step.text(t, server);
   const id = useId();
   const card = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLButtonElement>(null);

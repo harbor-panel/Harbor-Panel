@@ -55,9 +55,13 @@ the console, files, backups, the API, your account and the command palette. Use 
 keys), or **Skip tour** (Esc). Admins get a second part in **Admin**: nodes, templates, users, system settings, backup
 locations and disaster recovery.
 
+The first time you open a server there is a third part on its console page: the address, the power buttons, the console, usage,
+the server menu and the parts you can use on that server (files, plugins, domains, databases, backups, users, settings). It only
+shows the parts your permissions allow. Start it again with the **Tour** button at the top of any server page.
+
 Whether you finished or skipped it is stored with your account, not in the browser, so it does not come back on another
 device. Each part has a version: when a later release adds a step, you only see the new steps. Restart it with
-**Tour › Restart tour** on the **Account** page or **Restart tour** in the command palette (admins also have
+**Tour › Restart tour** on the **Account** page or **Restart tour** in the command palette (also **Restart server tour**; admins also have
 **Restart Admin tour**). The tour never shows on the sign-in page or during the setup wizard, and waits while another
 dialog is open.
 
@@ -413,7 +417,8 @@ ssh -p 2022 <your discord name>.<shortId>@node1.example.com
 ```
 
 You need the `terminal` permission (which includes file access). A shell closes after 15 minutes without input or after 4 hours.
-Admins can turn the terminal off per server or for the whole panel; SFTP keeps working.
+The terminal is off for a new server until an admin turns it on; admins can also turn it off for the whole panel. SFTP keeps
+working.
 
 ## API keys
 

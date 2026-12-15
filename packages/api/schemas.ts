@@ -486,7 +486,7 @@ export const ServerDetail = ServerSummary.extend({
    * Webterminal/SSH-shell. `enabled` = globaal aan (`Settings.terminalEnabled`) én voor deze server toegestaan
    * (`serverAllowed`, admin) én niet opgeschort; het recht `terminal` staat los daarvan in `permissions`.
    */
-  terminal: z.object({ enabled: z.boolean(), serverAllowed: z.boolean(), globalEnabled: z.boolean() }).default({ enabled: false, serverAllowed: true, globalEnabled: true }),
+  terminal: z.object({ enabled: z.boolean(), serverAllowed: z.boolean(), globalEnabled: z.boolean() }).default({ enabled: false, serverAllowed: false, globalEnabled: true }),
   installedAt: z.date().nullable(),
   createdAt: z.date(),
 });
@@ -2664,8 +2664,8 @@ export const CurseforgeSettingsInput = z.object({ apiKey: z.string().trim().min(
 
 // ---------- rondleiding bij het eerste gebruik ----------
 
-/** De twee delen van de rondleiding: Panel (iedereen) en Beheer (admins). */
-export const TourId = z.enum(["user", "admin"]);
+/** De delen van de rondleiding: Panel (iedereen), Beheer (admins) en Server (de eerste keer dat iemand een server opent). */
+export const TourId = z.enum(["user", "admin", "server"]);
 export type TourId = z.infer<typeof TourId>;
 export const TourStatus = z.enum(["completed", "skipped"]);
 export type TourStatus = z.infer<typeof TourStatus>;

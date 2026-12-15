@@ -16,15 +16,18 @@ export function TerminalAllowedSection({ uuid, allowed, globalEnabled }: { uuid:
   return (
     <Card data-testid="terminal-allowed-section">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <SquareTerminal className="size-5 text-muted-foreground" /> {d.serverToggle}
-        </CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <SquareTerminal className="size-5 text-muted-foreground" /> {d.serverToggle}
+          </CardTitle>
+          <Badge variant={allowed ? "success" : "secondary"}>{allowed ? d.on : d.off}</Badge>
+        </div>
         <CardDescription>{d.serverToggleText}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={allowed} disabled={m.isPending} onChange={(e) => m.mutate({ uuid, allowed: e.target.checked })} data-testid="terminal-allowed" />
-          {allowed ? d.on : d.off}
+          {d.allowHere}
         </label>
         {!globalEnabled && <p className="text-xs text-muted-foreground">{d.globalToggleText}</p>}
         {m.error && <p className="text-sm text-destructive">{errorText(m.error)}</p>}

@@ -3065,9 +3065,10 @@ export const en = {
     },
     admin: {
       serverToggle: "Terminal and SSH",
-      serverToggleText: "Allow the web terminal and SSH shell for this server (users also need the terminal permission).",
+      serverToggleText: "Allow the web terminal and SSH shell for this server. It is off for new servers until you turn it on here; users also need the terminal permission.",
       globalToggle: "Web terminal and SSH shell",
       globalToggleText: "Turn off to block the terminal and SSH shell for all servers. SFTP keeps working.",
+      allowHere: "Allow for this server",
       on: "Allowed",
       off: "Blocked",
     },
