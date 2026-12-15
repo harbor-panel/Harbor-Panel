@@ -420,7 +420,8 @@ ssh -p 2022 <your discord name>.<shortId>@node1.example.com
 
 You need the `terminal` permission (which includes file access). A shell closes after 15 minutes without input or after 4 hours.
 The terminal is off for a new server until an admin turns it on; admins can also turn it off for the whole panel. SFTP keeps
-working.
+working. As the owner you can click **Request terminal** on the Terminal tab: the admins get a notification. You can request it once
+per 24 hours.
 
 ## API keys
 

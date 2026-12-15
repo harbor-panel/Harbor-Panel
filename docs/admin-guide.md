@@ -150,6 +150,10 @@ low disk space), active usage alarms and shortcuts.
 ### Users
 
 - Pre-create accounts by Discord ID, so you can assign a server before the person ever logs in.
+- **Delete** a user on their page: type the name to confirm. Sessions, API keys, passkeys and access to other people's servers go
+  away; the activity log stays. Transfer or delete their servers, DNS zones and mail domains first and cancel running
+  subscriptions. A user with invoices cannot be deleted (invoices must be kept): block the account instead. Admins can only be
+  deleted after the admin right is removed; the panel owner and your own account never.
 - Approve pending accounts, block users, reset their 2FA (for example when they lost phone and recovery codes), manage admins.
 - Set a **quota** per user (total RAM, disk and CPU, number of servers and databases, allowed templates and nodes,
   ports per server). Users with a quota can create their own servers within it. See the usage overview under **Quotas**.
@@ -213,7 +217,8 @@ server may have domains attached.
 
 **Terminal:** the web terminal and SSH shell are off for a new server. Turn them on per server under **Network & access ›
 Terminal and SSH**; the owner (and subusers with the `terminal` permission) then get a **Terminal** tab. Servers created before
-0.15.6 keep their setting. The global switch is in **Settings › Terminal and SSH**.
+0.15.6 keep their setting. The global switch is in **Settings › Terminal and SSH**. The owner can **request** the terminal on the
+Terminal tab (once per 24 hours); admins get a notification (bell and admin webhook) and see the request next to the switch.
 
 **Database hosts:** under **Network & access › Database hosts** you choose where a server may create databases. **Automatic** is the
 MariaDB of its own node. **Choose** limits it to the hosts you tick: link a server on node 2 to an external host, or unlink the
@@ -222,10 +227,19 @@ MariaDB port is open to other machines. For a database shared between machines, 
 servers can reach.
 
 **Alias:** under **General › Alias** you set free text (for example `play.example.com`) that users see as the address of the server,
-on the cards and the server page. Users no longer see the real address (IP and port); admins still do. The panel does not create DNS records for it.
+on the cards and the server page. Users no longer see the real address (IP and port), also not through the API (the IP of the
+ports becomes `0.0.0.0`); admins still do. The panel does not create DNS records for it. It hides the address in the panel only:
+anyone can look up where the alias points, and the **Domains** page still shows the IP a domain must point to.
 
 **Port protocol:** under **Network & access** every port has a choice TCP + UDP, TCP only or UDP only. A port that the template
-describes keeps the protocol of the template, and the Bedrock port stays UDP. The change works after a restart.
+describes keeps the protocol of the template, and the Bedrock port stays UDP. The change works after a restart. A **label** per port (for example "Voice" or "Dynmap", max. 40 characters) is shown to the users
+next to the port.
+
+**Crashes:** cards and the server list show how often a server crashed in the last 24 hours. **Got it** on the crash message, on the
+notification in the bell or **Resolve** in the error overview hides the crash everywhere until the next one.
+
+**Tour:** the first time you open a server in the admin area a short tour shows the sections. Start it again from your account page
+or the command palette.
 
 **DNS zones for a user:** when adding a zone you can pick a user by name; on the page of an existing zone **Link to user** makes
 another user its owner. The records stay; a member who becomes owner loses the membership.

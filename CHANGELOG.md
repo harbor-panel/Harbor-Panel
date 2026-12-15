@@ -19,11 +19,23 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 - Admins link a DNS zone to a user with **Link to user** on the zone page, and pick the owner by name when adding a zone (no user ID
   to type anymore).
 - Change the protocol of a port afterwards (TCP + UDP, TCP only or UDP only) under **Network & access**; it works after a restart.
+- A **label** per port (admin, **Network & access**), for example "Voice" or "Dynmap"; users see it next to the port.
+- Server cards and the admin server list show how often a server crashed in the last 24 hours.
+- **Got it** on a crash now works in one place for everything: the server page, the bell and the error overview hide the crash
+  together.
+- The owner of a server can **request the terminal** when an admin has it off; admins get a notification and see the request next
+  to the switch.
+- Admins can **delete a user** (Admin › Users › the user). Servers, DNS zones, mail domains and running subscriptions must be
+  transferred or removed first; users with invoices can only be blocked, because invoices must be kept. The activity log stays.
+- A tour for a server in the admin area: general, resources, network and access, software, notifications and the danger zone.
 
 ### Changed
 
 - The web terminal and SSH shell are off for new servers; an admin turns them on per server under **Network & access**. Existing
   servers keep their setting.
+- With an alias, users also get the alias instead of the real address from the API (`servers.list` / `servers.get` and REST): the
+  IP of the ports becomes `0.0.0.0`. The address a domain must point to stays visible under **Domains**, and anyone can still
+  look up where the alias points.
 
 ## [0.15.5] - 2026-12-15
 
