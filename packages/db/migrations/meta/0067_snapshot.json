@@ -1,5 +1,5 @@
 {
-  "id": "d1b39e66-b2a9-4219-90ba-bfddb67ea3df",
+  "id": "25a87410-9f77-4b75-a94c-7fb3be643bed",
   "prevId": "fd69fc71-7ed2-4af1-9ea4-13df2342a19e",
   "version": "7",
   "dialect": "postgresql",
@@ -11138,6 +11138,82 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.server_database_hosts": {
+      "name": "server_database_hosts",
+      "schema": "",
+      "columns": {
+        "server_id": {
+          "name": "server_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host_id": {
+          "name": "host_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "server_database_hosts_host_idx": {
+          "name": "server_database_hosts_host_idx",
+          "columns": [
+            {
+              "expression": "host_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "server_database_hosts_server_id_servers_id_fk": {
+          "name": "server_database_hosts_server_id_servers_id_fk",
+          "tableFrom": "server_database_hosts",
+          "tableTo": "servers",
+          "columnsFrom": [
+            "server_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "server_database_hosts_host_id_database_hosts_id_fk": {
+          "name": "server_database_hosts_host_id_database_hosts_id_fk",
+          "tableFrom": "server_database_hosts",
+          "tableTo": "database_hosts",
+          "columnsFrom": [
+            "host_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "server_database_hosts_server_id_host_id_pk": {
+          "name": "server_database_hosts_server_id_host_id_pk",
+          "columns": [
+            "server_id",
+            "host_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.server_events": {
       "name": "server_events",
       "schema": "",
@@ -11636,6 +11712,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "database_hosts_custom": {
+          "name": "database_hosts_custom",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "domains_allowed": {
           "name": "domains_allowed",

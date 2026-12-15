@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { createConnection } from "mariadb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb, schema } from "./db";
@@ -292,6 +292,44 @@ describe("databases.* en admin.databaseHosts.*", () => {
     const rc = await createConnection({ host: "127.0.0.1", port: maria.port, user: "root", password: ROOT_PW });
     expect(((await rc.query("SELECT COUNT(*) AS n FROM mysql.user WHERE user = ?", [d!.username])) as Array<{ n: bigint }>)[0]!.n).toBe(0n);
     await rc.end();
+  });
+
+  it("databasehosts per server: automatisch, zelf kiezen, ontkoppelen; daemon-host van een andere node niet", async () => {
+    expect(await player.api.databases.hosts({ uuid })).toEqual([{ id: hostId, name: "local", isDefault: true }]);
+    expect(await admin.api.admin.servers.databaseHosts({ uuid })).toEqual({ custom: false, hostIds: [], automaticHostId: hostId });
+    const ext = await admin.api.admin.databaseHosts.create({ name: "extern", host: "127.0.0.1", port: maria.port, adminUser: "root", adminPassword: ROOT_PW, nodeId: null });
+    await expect(player.api.databases.create({ uuid, name: "ext1", hostId: ext.id })).rejects.toMatchObject({ code: "FORBIDDEN", message: "DATABASE_HOST_NOT_ALLOWED" });
+    await expect(player.api.admin.servers.setDatabaseHosts({ uuid, custom: true, hostIds: [ext.id] })).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // Koppelen aan de externe host, de lokale ontkoppelen.
+    expect(await admin.api.admin.servers.setDatabaseHosts({ uuid, custom: true, hostIds: [ext.id] })).toEqual({ custom: true, hostIds: [ext.id], automaticHostId: hostId });
+    expect(await player.api.databases.hosts({ uuid })).toEqual([{ id: ext.id, name: "extern", isDefault: true }]);
+    const d = await player.api.databases.create({ uuid, name: "ext1", hostId: null });
+    expect(d.hostId).toBe(ext.id);
+    await expect(player.api.databases.create({ uuid, name: "lok", hostId })).rejects.toMatchObject({ code: "FORBIDDEN", message: "DATABASE_HOST_NOT_ALLOWED" });
+
+    // Beide: de host op de eigen node is de standaard.
+    await admin.api.admin.servers.setDatabaseHosts({ uuid, custom: true, hostIds: [ext.id, hostId] });
+    expect((await player.api.databases.hosts({ uuid })).map((x) => [x.id, x.isDefault])).toEqual([[hostId, true], [ext.id, false]]);
+
+    // Daemon-beheerde MariaDB van een andere node: niet bereikbaar.
+    const [far] = await getDb().insert(schema.databaseHosts).values({ name: "ver", host: "panel-mariadb", port: 3306, adminUser: "", adminPasswordEnc: "", nodeId: null, daemonManaged: true }).returning();
+    await expect(admin.api.admin.servers.setDatabaseHosts({ uuid, custom: true, hostIds: [far!.id] })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "DATABASE_HOST_OTHER_NODE: ver" });
+    await getDb().delete(schema.databaseHosts).where(eq(schema.databaseHosts.id, far!.id));
+
+    // Niets gekoppeld: geen nieuwe databases; de bestaande blijft staan.
+    await admin.api.admin.servers.setDatabaseHosts({ uuid, custom: true, hostIds: [] });
+    expect(await player.api.databases.hosts({ uuid })).toEqual([]);
+    await expect(player.api.databases.create({ uuid, name: "geen", hostId: null })).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: "NO_DATABASE_HOST" });
+    expect((await player.api.databases.list({ uuid })).map((x) => x.id)).toEqual([d.id]);
+    const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "admin.server.database_hosts")).orderBy(desc(schema.activityLog.id)).limit(1);
+    expect(log!.metadata).toEqual({ custom: true, hostIds: [] });
+
+    // Terug naar automatisch; opruimen.
+    expect(await admin.api.admin.servers.setDatabaseHosts({ uuid, custom: false, hostIds: [ext.id] })).toEqual({ custom: false, hostIds: [], automaticHostId: hostId });
+    await player.api.databases.delete({ id: d.id });
+    await admin.api.admin.databaseHosts.delete({ id: ext.id });
+    expect(await player.api.databases.hosts({ uuid })).toEqual([{ id: hostId, name: "local", isDefault: true }]);
   });
 
   it("admin: host aanmaken, test met fout wachtwoord, verwijderen; server-delete ruimt databases op", async () => {

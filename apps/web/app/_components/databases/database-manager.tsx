@@ -10,6 +10,7 @@ import { Button } from "@/app/_components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app/_components/ui/card";
 import { Input } from "@/app/_components/ui/input";
 import { Label } from "@/app/_components/ui/label";
+import { Select } from "@/app/_components/ui/select";
 import { Skeleton } from "@/app/_components/ui/skeleton";
 import { Spinner } from "@/app/_components/ui/spinner";
 import { PMA_DB_RE, usePhpMyAdmin } from "@/app/_hooks/use-phpmyadmin";
@@ -65,6 +66,8 @@ function CreateDatabase({ uuid }: { uuid: string }) {
   const t = useT();
   const [name, setName] = useState("");
   const [touched, setTouched] = useState(false);
+  const hosts = trpc.databases.hosts.useQuery({ uuid }, { staleTime: 60_000 });
+  const [hostId, setHostId] = useState<number | null>(null);
   const create = trpc.databases.create.useMutation({
     onSuccess: () => {
       setName("");
@@ -85,7 +88,7 @@ function CreateDatabase({ uuid }: { uuid: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (!err) create.mutate({ uuid, name });
+            if (!err) create.mutate({ uuid, name, hostId: hostId && hosts.data?.some((h) => h.id === hostId) ? hostId : null });
           }}
         >
           <div className="min-w-56 flex-1 space-y-1">
@@ -96,9 +99,24 @@ function CreateDatabase({ uuid }: { uuid: string }) {
             {touched && err && <p className="text-xs text-destructive">{err}</p>}
             {create.error && <p className="text-sm text-destructive">{errorText(create.error)}</p>}
           </div>
-          <Button type="submit" disabled={create.isPending}>
+          {hosts.data && hosts.data.length > 1 && (
+            <div className="w-full space-y-1 sm:w-56">
+              <Label htmlFor="db-host" className="sr-only">
+                {t.databases.hostLabel}
+              </Label>
+              <Select id="db-host" value={hostId ?? hosts.data[0]!.id} onChange={(e) => setHostId(Number(e.target.value))} title={t.databases.hostLabel} data-testid="db-host">
+                {hosts.data.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.isDefault ? t.databases.hostDefault(h.name) : h.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          <Button type="submit" disabled={create.isPending || hosts.data?.length === 0}>
             {create.isPending ? <Spinner /> : <Plus />} {t.common.create}
           </Button>
+          {hosts.data?.length === 0 && <p className="w-full text-sm text-muted-foreground" data-testid="db-no-hosts">{t.databases.noHosts}</p>}
         </form>
       </CardContent>
     </Card>

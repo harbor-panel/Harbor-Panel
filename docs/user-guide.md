@@ -261,6 +261,8 @@ On the **Databases** tab you create MariaDB databases. Each database gets its ow
 database only. The tab shows host, port, database name, user and a password you can reveal, copy or reset.
 
 - From inside the website the host is `panel-mariadb`, port `3306`. Databases are not reachable from the internet.
+- An admin decides which database hosts your server may use. With more than one you pick the host when you create a database; the
+  default is the MariaDB of your server's own node.
 - **Open in phpMyAdmin** (or **phpMyAdmin** in the sidebar, which embeds it in the panel) signs you in to phpMyAdmin
   (`https://panel.example.com/phpmyadmin/`) with a temporary account that sees only your databases. You never type a database password there.
 - Databases on other nodes work too (the panel connects through that node's daemon). Databases on an external database host an admin

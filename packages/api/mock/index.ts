@@ -107,6 +107,11 @@ export function mockSession(role: MockRole = (process.env.MOCK_ROLE as MockRole)
 }
 
 const ok = { ok: true as const };
+/** Database-hosts van de mock: de MariaDB van node1 en een externe host. */
+const MOCK_DB_HOSTS = [
+  { id: 1, name: "mariadb", host: "203.0.113.10", port: 3306, adminUser: "panel", nodeId: 1, daemonManaged: false },
+  { id: 2, name: "extern", host: "198.51.100.20", port: 3306, adminUser: "panel", nodeId: null, daemonManaged: false },
+];
 // ---- domeinverificatie ----
 /** Versie en label zoals een release ze in de image bakt (auth.branding). */
 const MOCK_VERSION = "0.9.0";
@@ -179,6 +184,8 @@ export function createMock(): Implementation {
     apiKeys: [] as s.ApiKey[],
     /** Servers zonder webterminal; nieuwe servers komen hier vanzelf in (standaard uit), de voorbeeldservers niet. */
     terminalDisabled: new Set<string>(),
+    /** Zelf gekozen database-hosts per server (ontbreekt = automatisch, host 1). */
+    dbHostLinks: new Map<string, number[]>(),
     phpSettings: new Map<string, s.PhpSettings>(),
     admins: ["100000000000000001"],
     settings: { panelName: "Harbor Panel", logoUrl: null, accentColor: "#22c55e", defaultLimits: { cpuPct: 200, ramMb: 4096, swapMb: 0, diskMb: 20_000 }, defaultLimitsByType: { game: { cpuPct: 200, ramMb: 4096, swapMb: 0, diskMb: 20_000 }, web: { cpuPct: 50, ramMb: 512, swapMb: 0, diskMb: 5_120 } }, imageUpdates: { defaultPolicy: "notify", windowStart: "04:00", windowEnd: "05:00" }, sleepMotd: { promo: "&e⚡ &fJoin to wake it up &8• &7Hosted on &b&lHarbor Panel", showLogoIcon: true, seedLogoIcon: true }, activityRetentionDays: 90, terminalEnabled: true } as s.Settings,
@@ -918,6 +925,7 @@ export function createMock(): Implementation {
       verificationValue: () => ({ value: MOCK_VERIFY_VALUE }),
     },
     databases: {
+      hosts: ({ input }) => (srv(input.uuid), (db.dbHostLinks.get(input.uuid) ?? [1]).map((id, i) => ({ id, name: MOCK_DB_HOSTS.find((h) => h.id === id)!.name, isDefault: i === 0 }))),
       list: ({ input }) => databases.filter((x) => x.serverUuid === input.uuid),
       create: ({ input }) => {
         const x = database(id(), input.uuid, input.name);
@@ -1360,6 +1368,13 @@ export function createMock(): Implementation {
         transfer: () => ({ ok: true as const, dns: { switched: [], manual: [], notPropagated: [] }, warnings: [] }),
         transferStatus: () => null,
         setDomainsAllowed: ({ input }) => (((srv(input.uuid) as { domainsAllowed?: boolean }).domainsAllowed = input.allowed), ok),
+        databaseHosts: ({ input }) => (srv(input.uuid), { custom: db.dbHostLinks.has(input.uuid), hostIds: db.dbHostLinks.get(input.uuid) ?? [], automaticHostId: 1 }),
+        setDatabaseHosts: ({ input }) => {
+          srv(input.uuid);
+          if (input.custom) db.dbHostLinks.set(input.uuid, [...new Set(input.hostIds)].sort((a, b) => a - b));
+          else db.dbHostLinks.delete(input.uuid);
+          return { custom: input.custom, hostIds: db.dbHostLinks.get(input.uuid) ?? [], automaticHostId: 1 };
+        },
         setTerminalAllowed: ({ input }) => (srv(input.uuid), input.allowed ? db.terminalDisabled.delete(input.uuid) : db.terminalDisabled.add(input.uuid), ok),
         setSleepMessage: ({ input }) => ((srv(input.uuid).sleep = { ...srv(input.uuid).sleep, message: input.message?.trim() || null }), ok),
         setSuspended: ({ input }) => {
@@ -1474,7 +1489,7 @@ export function createMock(): Implementation {
         },
       },
       databaseHosts: {
-        list: () => [{ id: 1, name: "mariadb", host: "203.0.113.10", port: 3306, adminUser: "panel", nodeId: 1, daemonManaged: false, databaseCount: databases.length }],
+        list: () => MOCK_DB_HOSTS.map((h) => ({ ...h, databaseCount: databases.filter((d) => d.hostId === h.id).length })),
         create: ({ input }) => ({ id: id(), name: input.name, host: input.host, port: input.port, adminUser: input.adminUser, nodeId: input.nodeId, daemonManaged: false, databaseCount: 0 }),
         update: ({ input }) => ({ id: input.id, name: input.name ?? "mariadb", host: input.host ?? "203.0.113.10", port: input.port ?? 3306, adminUser: input.adminUser ?? "panel", nodeId: input.nodeId ?? 1, daemonManaged: false, databaseCount: 0 }),
         delete: () => ok,

@@ -689,7 +689,10 @@ export const contract = {
 
   databases: {
     list: query("user", server, z.array(s.Database)),
+    /** `hostId: null` = de standaardhost van de server; anders een van `databases.hosts` (FORBIDDEN `DATABASE_HOST_NOT_ALLOWED`). */
     create: mutation("user", server.extend({ name: z.string().regex(/^[a-zA-Z0-9_]{1,48}$/), hostId: s.Id.nullable().default(null) }), s.Database),
+    /** Hosts waarop deze server databases mag maken (admin stelt dat in met admin.servers.setDatabaseHosts). Recht `database.manage`. */
+    hosts: query("user", server, z.array(s.ServerDatabaseHostChoice)),
     resetPassword: mutation("user", byId, s.Database),
     delete: mutation("user", byId, s.Ok),
     /** Zijbalk: tonen we phpMyAdmin, welke database-hosts staan erin, en zijn er databases (externe hosts) die er niet in komen? */
@@ -1534,6 +1537,14 @@ export const contract = {
       setDomainsAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
       /** Webterminal/SSH-shell voor deze server toestaan (nieuwe servers: uit; globaal: settings.terminalEnabled). */
       setTerminalAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
+      /** Database-hosts van deze server. */
+      databaseHosts: query("admin", server, s.ServerDatabaseHosts),
+      /**
+       * Kies de database-hosts (custom) of terug naar automatisch. Een daemon-beheerde host van een andere node is vanaf deze
+       * server niet bereikbaar: BAD_REQUEST `DATABASE_HOST_OTHER_NODE`. Bestaande databases op een ontkoppelde host blijven.
+       * Log `admin.server.database_hosts`.
+       */
+      setDatabaseHosts: mutation("admin", server.extend({ custom: z.boolean(), hostIds: z.array(s.Id).max(50).default([]) }), s.ServerDatabaseHosts),
       /** Eigen slaapbericht (tweede MOTD-regel) van deze server; null of leeg = de globale instelling (settings.sleepMotd). */
       setSleepMessage: mutation("admin", server.extend({ message: s.SleepMessage.nullable() }), s.Ok),
       setSuspended: mutation("admin", server.extend({ suspended: z.boolean(), reason: z.string().max(500).nullable().default(null) }), s.Ok),

@@ -215,6 +215,12 @@ server may have domains attached.
 Terminal and SSH**; the owner (and subusers with the `terminal` permission) then get a **Terminal** tab. Servers created before
 0.15.6 keep their setting. The global switch is in **Settings › Terminal and SSH**.
 
+**Database hosts:** under **Network & access › Database hosts** you choose where a server may create databases. **Automatic** is the
+MariaDB of its own node. **Choose** limits it to the hosts you tick: link a server on node 2 to an external host, or unlink the
+MariaDB of its node. Unlinking keeps the existing databases. The MariaDB that the daemon of another node manages cannot be linked: no
+MariaDB port is open to other machines. For a database shared between machines, add an external host with an address the
+servers can reach.
+
 **Adding a port:** click the **+** next to the address of a game server (in the list, on a card, on the server page, or under
 **Network & access**). Pick a free port of the node, or create a new one by typing its number. The port works after a restart of the
 server. Ports the node itself uses (daemon, SFTP, and 80/443 on a node with domains) are refused. Under **Network & access** you can

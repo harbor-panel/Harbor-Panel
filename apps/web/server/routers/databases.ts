@@ -1,7 +1,7 @@
 /** databases.* (vereist database.manage) en admin.databaseHosts.*. */
 import type { Implementation } from "@panel/api";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, or } from "drizzle-orm";
 import { logActivity } from "../activity";
 import { getDb, schema } from "../db";
 import { assertHostNode } from "../node-role";
@@ -64,14 +64,48 @@ export async function defaultHost(nodeId: number): Promise<HostRow> {
   return h;
 }
 
+/** Een daemon-beheerde MariaDB is alleen bereikbaar vanaf servers op zijn eigen node (geen MariaDB-poort naar buiten). */
+const reachableFrom = (h: HostRow, nodeId: number) => !h.daemonManaged || h.nodeId === nodeId;
+
+type ServerRef = { id: number; databaseHostsCustom: boolean };
+
+/**
+ * Hosts waarop deze server databases mag maken, de standaard eerst. Automatisch: alleen de standaardhost van zijn node.
+ * Zelf gekozen: de gekoppelde hosts die vanaf zijn node bereikbaar zijn (na een verhuizing vallen hosts van de oude node af).
+ */
+export async function allowedHosts(server: ServerRef, nodeId: number): Promise<HostRow[]> {
+  if (!server.databaseHostsCustom) {
+    const h = await defaultHost(nodeId).catch(() => null);
+    return h ? [h] : [];
+  }
+  const rows = await getDb()
+    .select({ h: schema.databaseHosts })
+    .from(schema.serverDatabaseHosts)
+    .innerJoin(schema.databaseHosts, eq(schema.databaseHosts.id, schema.serverDatabaseHosts.hostId))
+    .where(eq(schema.serverDatabaseHosts.serverId, server.id))
+    .orderBy(asc(schema.databaseHosts.id));
+  const hosts = rows.map((r) => r.h).filter((h) => reachableFrom(h, nodeId));
+  // Standaard: de eigen MariaDB van de node, dan een andere host op de node, dan de eerste.
+  const first = hosts.find((h) => h.nodeId === nodeId && h.daemonManaged) ?? hosts.find((h) => h.nodeId === nodeId) ?? hosts[0];
+  return first ? [first, ...hosts.filter((h) => h !== first)] : [];
+}
+
 /** Creates a database + user on a host and records it (shared by `databases.create` and the app installer). */
 export async function createServerDatabase(ctx: Ctx, a: ServerAccess, uuid: string, baseName: string, hostId: number | null) {
+  const allowed = await allowedHosts(a.bundle.server, a.bundle.node.id);
   let host: HostRow;
   if (hostId) {
-    const [h] = await getDb().select().from(schema.databaseHosts).where(eq(schema.databaseHosts.id, hostId));
-    if (!h) throw new TRPCError({ code: "NOT_FOUND", message: "DATABASE_HOST_NOT_FOUND" });
+    const h = allowed.find((x) => x.id === hostId);
+    if (!h) {
+      const [exists] = await getDb().select({ id: schema.databaseHosts.id }).from(schema.databaseHosts).where(eq(schema.databaseHosts.id, hostId));
+      throw exists ? new TRPCError({ code: "FORBIDDEN", message: "DATABASE_HOST_NOT_ALLOWED" }) : new TRPCError({ code: "NOT_FOUND", message: "DATABASE_HOST_NOT_FOUND" });
+    }
     host = h;
-  } else host = await defaultHost(a.bundle.node.id);
+  } else {
+    const h = allowed[0];
+    if (!h) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "NO_DATABASE_HOST" });
+    host = h;
+  }
   const short = uuid.slice(0, 8);
   const name = `s${short}_${baseName}`;
   const username = `u${short}_${randomToken(6).replace(/[^A-Za-z0-9]/g, "x").slice(0, 7)}`;
@@ -121,6 +155,11 @@ export const databases: Implementation["databases"] = {
   create: async ({ input, ctx }) => {
     const a = await requireServer(ctx, input.uuid, "database.manage", { mutates: true });
     return createServerDatabase(ctx, a, input.uuid, input.name, input.hostId);
+  },
+
+  hosts: async ({ input, ctx }) => {
+    const a = await requireServer(ctx, input.uuid, "database.manage");
+    return (await allowedHosts(a.bundle.server, a.bundle.node.id)).map((h, i) => ({ id: h.id, name: h.name, isDefault: i === 0 }));
   },
 
   resetPassword: async ({ input, ctx }) => {
@@ -258,3 +297,35 @@ export async function dropServerDatabases(serverId: number): Promise<string[]> {
   }
   return failed;
 }
+
+/** admin.servers.databaseHosts / setDatabaseHosts: welke database-hosts een server mag gebruiken. */
+async function serverDbHosts(serverId: number, custom: boolean, nodeId: number) {
+  const links = await getDb().select({ hostId: schema.serverDatabaseHosts.hostId }).from(schema.serverDatabaseHosts).where(eq(schema.serverDatabaseHosts.serverId, serverId)).orderBy(asc(schema.serverDatabaseHosts.hostId));
+  const auto = await defaultHost(nodeId).catch(() => null);
+  return { custom, hostIds: custom ? links.map((l) => l.hostId) : [], automaticHostId: auto?.id ?? null };
+}
+
+export const serverDatabaseHostsAdmin: Pick<Implementation["admin"]["servers"], "databaseHosts" | "setDatabaseHosts"> = {
+  databaseHosts: async ({ input, ctx }) => {
+    const { bundle } = await requireServer(ctx, input.uuid, "any");
+    return serverDbHosts(bundle.server.id, bundle.server.databaseHostsCustom, bundle.node.id);
+  },
+
+  setDatabaseHosts: async ({ input, ctx }) => {
+    const { bundle } = await requireServer(ctx, input.uuid, "any");
+    const ids = [...new Set(input.custom ? input.hostIds : [])];
+    if (ids.length) {
+      const hosts = await getDb().select().from(schema.databaseHosts).where(inArray(schema.databaseHosts.id, ids));
+      if (hosts.length !== ids.length) throw new TRPCError({ code: "NOT_FOUND", message: "DATABASE_HOST_NOT_FOUND" });
+      const far = hosts.find((h) => !reachableFrom(h, bundle.node.id));
+      if (far) throw new TRPCError({ code: "BAD_REQUEST", message: `DATABASE_HOST_OTHER_NODE: ${far.name}` });
+    }
+    await getDb().transaction(async (tx) => {
+      await tx.update(schema.servers).set({ databaseHostsCustom: input.custom }).where(eq(schema.servers.id, bundle.server.id));
+      await tx.delete(schema.serverDatabaseHosts).where(eq(schema.serverDatabaseHosts.serverId, bundle.server.id));
+      if (ids.length) await tx.insert(schema.serverDatabaseHosts).values(ids.map((hostId) => ({ serverId: bundle.server.id, hostId })));
+    });
+    await logActivity({ action: "admin.server.database_hosts", userId: ctx.session!.userId, serverId: bundle.server.id, metadata: { custom: input.custom, hostIds: ids }, ip: ctx.ip, ctx });
+    return serverDbHosts(bundle.server.id, input.custom, bundle.node.id);
+  },
+};

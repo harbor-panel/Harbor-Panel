@@ -425,6 +425,8 @@ export const servers = pgTable("servers", {
   suspendedReason: text("suspended_reason"),
   /** Crashmelding op de serverpagina gezien (servers.acknowledgeCrash): crashes van vóór dit moment tonen niet meer. */
   crashAcknowledgedAt: ts("crash_acknowledged_at"),
+  /** false: automatisch de database-host van de eigen node; true: alleen de hosts in server_database_hosts (mag leeg). */
+  databaseHostsCustom: boolean("database_hosts_custom").notNull().default(false),
   domainsAllowed: boolean("domains_allowed").notNull().default(false),
   /** Webterminal/SSH-shell toegestaan (admin; globaal: setting terminal_enabled). Nieuwe servers: uit tot een admin hem aanzet. */
   terminalAllowed: boolean("terminal_allowed").notNull().default(false),
@@ -693,6 +695,12 @@ export const databaseHosts = pgTable("database_hosts", {
   daemonManaged: boolean("daemon_managed").notNull().default(false),
   createdAt: createdAt(),
 });
+
+/** Database-hosts die een server mag gebruiken (alleen als servers.database_hosts_custom aan staat). */
+export const serverDatabaseHosts = pgTable("server_database_hosts", {
+  serverId: integer("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  hostId: integer("host_id").notNull().references(() => databaseHosts.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.serverId, t.hostId] }), index("server_database_hosts_host_idx").on(t.hostId)]);
 
 export const databases = pgTable("databases", {
   id: pk(),

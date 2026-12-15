@@ -4,6 +4,8 @@ import type { ServerDetail } from "@panel/api";
 import { adminServerSections, type AdminServerSection } from "@/app/_components/admin/server-sections";
 import { DeleteServerCard, DomainsAllowedSection, LimitsCard, MoveNodeCard, OwnerCard, PortsCard, SleepMessageCard, SuspendSection, TemplateSection } from "@/app/_components/admin/server-manage";
 import { TerminalAllowedSection } from "@/app/_components/admin/terminal-toggles";
+import { ServerDatabaseHostsCard } from "@/app/_components/admin/server-db-hosts";
+import { useFeatures } from "@/app/_components/setup/use-features";
 import { ImageUpdateCard } from "@/app/_components/image-updates";
 import { ServerNotificationsCard } from "@/app/_components/notifications/webhook-card";
 import { RenameCard, ReinstallCard, SleepCard, VariablesCard } from "@/app/_components/server/server-settings";
@@ -30,6 +32,7 @@ export function AdminServerSectionView({ section }: { section: AdminServerSectio
 
 function Cards({ section, server: s }: { section: AdminServerSection; server: ServerDetail }) {
   const router = useRouter();
+  const features = useFeatures();
   switch (section) {
     case "general":
       return (
@@ -52,6 +55,7 @@ function Cards({ section, server: s }: { section: AdminServerSection; server: Se
           {s.type === "game" && <PortsCard key={`p-${s.uuid}`} server={s} />}
           {s.type === "game" && <DomainsAllowedSection uuid={s.uuid} allowed={s.domainsAllowed} nodeSupportsDomains={s.node.supportsDomains} />}
           <TerminalAllowedSection uuid={s.uuid} allowed={s.terminal.serverAllowed} globalEnabled={s.terminal.globalEnabled} />
+          {features.databases && <ServerDatabaseHostsCard key={`db-${s.uuid}`} uuid={s.uuid} nodeId={s.node.id} />}
         </>
       );
     case "software":

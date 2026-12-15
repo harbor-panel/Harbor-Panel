@@ -10,6 +10,10 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 - A tour on the server page, the first time someone opens a server: where the address, power buttons, console, usage, menu, files,
   backups, users and settings are. It only shows what the user may use, and the **Tour** button at the top starts it again.
+- A **Got it** button on the crash message of a server: it hides the message until the next crash.
+- Admins choose per server which database hosts it may use (**Network & access › Database hosts**): automatic (the MariaDB of its
+  own node, as before) or a chosen set, for example an external host for a server on another machine. Unlinking a host keeps the
+  existing databases. With more than one host the user picks one when creating a database.
 
 ### Changed
 

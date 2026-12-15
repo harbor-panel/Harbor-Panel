@@ -1611,6 +1611,14 @@ export const DatabaseHost = z.object({
   daemonManaged: z.boolean(),
   databaseCount: z.number().int(),
 });
+export type DatabaseHost = z.infer<typeof DatabaseHost>;
+/** Welke database-hosts een server mag gebruiken. `custom: false` = automatisch (`automaticHostId`, de host van de eigen node). */
+export const ServerDatabaseHosts = z.object({ custom: z.boolean(), hostIds: z.array(Id), automaticHostId: Id.nullable() });
+export type ServerDatabaseHosts = z.infer<typeof ServerDatabaseHosts>;
+/** Host waarop de gebruiker een database kan maken (zonder beheergegevens). */
+export const ServerDatabaseHostChoice = z.object({ id: Id, name: z.string(), isDefault: z.boolean() });
+export type ServerDatabaseHostChoice = z.infer<typeof ServerDatabaseHostChoice>;
+
 export const DatabaseHostInput = z.object({
   name: z.string().min(1),
   host: z.string().min(1),
