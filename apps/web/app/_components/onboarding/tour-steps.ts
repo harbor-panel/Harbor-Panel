@@ -34,6 +34,8 @@ const nav = (href: string) => [`[data-testid="sidebar"] a[href="${href}"]`];
 const adminNav = (id: string) => [`[data-tour="nav-admin-${id}"]`];
 /** Onderdeel van de open server (zijbalk, of de tabbalk op een smal scherm). */
 const tab = (key: string) => [`[data-tour="server-tab-${key}"]`];
+/** Onderdeel van een server in Beheer (zijbalk, of de tabbalk op een smal scherm). */
+const adminSection = (key: string) => [`[data-tour="admin-server-${key}"]`];
 const hasTab = (key: string) => (c: ServerTourContext) => c.tabs.includes(key);
 
 export const TOUR_STEPS: Record<TourId, TourStep[]> = {
@@ -74,6 +76,17 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
     { id: "users", since: 1, targets: tab("users"), when: hasTab("users"), text: (t) => t.server.users },
     { id: "settings", since: 1, targets: tab("settings"), when: hasTab("settings"), text: (t) => t.server.settings },
     { id: "help", since: 1, targets: ['[data-tour="server-tour"]'], text: (t) => t.server.help },
+  ],
+  // Op een server in Beheer (alleen volledige admins): wat waar te regelen is.
+  "admin-server": [
+    { id: "welcome", since: 1, targets: [], text: (t) => t.adminServer.welcome },
+    { id: "general", since: 1, targets: adminSection("general"), text: (t) => t.adminServer.general },
+    { id: "resources", since: 1, targets: adminSection("resources"), text: (t) => t.adminServer.resources },
+    { id: "network", since: 1, targets: adminSection("network"), text: (t) => t.adminServer.network },
+    { id: "software", since: 1, targets: adminSection("software"), text: (t) => t.adminServer.software },
+    { id: "notifications", since: 1, targets: adminSection("notifications"), text: (t) => t.adminServer.notifications },
+    { id: "danger", since: 1, targets: adminSection("danger"), text: (t) => t.adminServer.danger },
+    { id: "open", since: 1, targets: ['[data-tour="admin-open-server"]'], text: (t) => t.adminServer.open },
   ],
 };
 

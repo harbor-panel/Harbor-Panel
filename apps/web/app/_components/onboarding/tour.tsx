@@ -97,12 +97,14 @@ export function OnboardingTour({ me }: { me: Me }) {
 
   // Automatisch: Beheer-deel in Beheer, Panel-deel in Panel; alleen als er niets anders open staat.
   useEffect(() => {
-    // Binnen één server in Beheer staan de menu-items waar de rondleiding naar wijst niet in de zijbalk.
-    if (active || queued || !tours.data || isTourBlockedPath(pathname) || adminServerUuidFromPath(pathname)) return;
+    if (active || queued || !tours.data || isTourBlockedPath(pathname)) return;
+    // Binnen één server in Beheer: het deel Server in Beheer (de menu-items van het gewone Beheer-deel staan daar niet).
+    const adminSrv = adminServerUuidFromPath(pathname);
+    if (adminSrv && !fullAdmin) return;
     const inAdmin = fullAdmin && isAdminPath(pathname);
     // Op een server: het deel Server (alleen op de console, zodra de server geladen is); de rest wacht tot daarna.
     if (!inAdmin && srv.uuid && (!srv.onConsole || !srvCtx)) return;
-    const tour: TourId = inAdmin ? "admin" : srv.uuid ? "server" : "user";
+    const tour: TourId = adminSrv ? "admin-server" : inAdmin ? "admin" : srv.uuid ? "server" : "user";
     if (dismissed.current.has(tour)) return;
     const local = readLocal(me.user.id, tour);
     const server = tour === "server" ? srvCtx : undefined;
@@ -128,7 +130,7 @@ export function OnboardingTour({ me }: { me: Me }) {
   useEffect(() => {
     const on = (e: Event) => {
       const tour = ((e as CustomEvent<{ tour?: TourId }>).detail?.tour ?? "user") as TourId;
-      if (tour === "admin" && !fullAdmin) return;
+      if ((tour === "admin" || tour === "admin-server") && !fullAdmin) return;
       writeLocal(me.user.id, tour, null);
       reset.mutate({ tour }, { onSuccess: () => void utils.account.tours.invalidate() });
       dismissed.current.add(tour);
@@ -159,12 +161,27 @@ export function OnboardingTour({ me }: { me: Me }) {
         return () => void (gone = true);
       }
       if (!srvCtx) return;
+    } else if (queued.tour === "admin-server") {
+      // Op een server in Beheer, anders de eerste server uit Beheer; zonder servers valt er niets te tonen.
+      if (!adminServerUuidFromPath(pathname)) {
+        let gone = false;
+        void utils.admin.servers.list.fetch({ limit: 1 }).then(
+          (page) => {
+            if (gone) return;
+            const first = page.items[0];
+            if (first) router.push(`/admin/servers/${encodeURIComponent(first.uuid)}`);
+            else setQueued(null);
+          },
+          () => !gone && setQueued(null),
+        );
+        return () => void (gone = true);
+      }
     } else if (srv.uuid && queued.tour === "user") {
       router.push("/");
       return;
     }
-    const want = queued.tour === "admin";
-    if (want !== isAdminPath(pathname) || (want && adminServerUuidFromPath(pathname))) {
+    const want = queued.tour === "admin" || queued.tour === "admin-server";
+    if (want !== isAdminPath(pathname) || (queued.tour === "admin" && adminServerUuidFromPath(pathname))) {
       router.push(want ? "/admin" : "/");
       return;
     }

@@ -2682,7 +2682,7 @@ export const CurseforgeSettingsInput = z.object({ apiKey: z.string().trim().min(
 // ---------- rondleiding bij het eerste gebruik ----------
 
 /** De delen van de rondleiding: Panel (iedereen), Beheer (admins) en Server (de eerste keer dat iemand een server opent). */
-export const TourId = z.enum(["user", "admin", "server"]);
+export const TourId = z.enum(["user", "admin", "server", "admin-server"]);
 export type TourId = z.infer<typeof TourId>;
 export const TourStatus = z.enum(["completed", "skipped"]);
 export type TourStatus = z.infer<typeof TourStatus>;

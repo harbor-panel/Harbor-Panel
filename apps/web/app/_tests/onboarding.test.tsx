@@ -108,6 +108,39 @@ describe("rondleiding: server", () => {
   });
 });
 
+describe("rondleiding: server in Beheer", () => {
+  it("start vanzelf op een server in Beheer (alleen admins), apart opgeslagen", async () => {
+    const db = sharedTours();
+    nav.path = "/admin/servers/8f6c1a2e-1b2c-4d3e-9f40-a1b2c3d4e5f6/network";
+    const { bodies } = renderWithTrpc(<OnboardingTour me={adminMe} />, { session: sessionFor("admin"), locale: "en", patch: db.patch });
+    const c = await card();
+    expect(screen.getByTestId("tour").getAttribute("data-tour-id")).toBe("admin-server");
+    expect(within(c).getByRole("heading").textContent).toBe("Manage a server");
+    fireEvent.click(screen.getByTestId("tour-skip"));
+    await waitFor(() => expect(input(bodies, "account.saveTour")).toEqual([{ tour: "admin-server", version: tourVersion("admin-server"), status: "skipped" }]));
+  });
+
+  it("opnieuw starten buiten een server gaat naar de eerste server in Beheer; een gebruiker kan hem niet starten", async () => {
+    const db = sharedTours();
+    db.store.set("admin", { tour: "admin", version: tourVersion("admin"), status: "completed", updatedAt: new Date() });
+    nav.path = "/admin";
+    renderWithTrpc(<OnboardingTour me={adminMe} />, { session: sessionFor("admin"), locale: "en", patch: db.patch });
+    await new Promise((r) => setTimeout(r, 100));
+    act(() => startTour("admin-server"));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/admin\/servers\/[0-9a-f-]{36}$/)));
+    cleanup();
+    nav.push.mockReset();
+    nav.path = "/";
+    db.store.set("user", { tour: "user", version: tourVersion("user"), status: "completed", updatedAt: new Date() });
+    renderWithTrpc(<OnboardingTour me={userMe} />, { session: sessionFor("user"), locale: "en", patch: db.patch });
+    await new Promise((r) => setTimeout(r, 300));
+    act(() => startTour("admin-server"));
+    await new Promise((r) => setTimeout(r, 900));
+    expect(screen.queryByTestId("tour")).toBeNull();
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+});
+
 describe("rondleiding", () => {
   it("verschijnt één keer: overslaan wordt per gebruiker opgeslagen en komt op een ander apparaat niet terug", async () => {
     const db = sharedTours();

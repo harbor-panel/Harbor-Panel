@@ -28,6 +28,9 @@ describe("rondleiding", () => {
 
   it("admin-deel alleen voor admins; apart van het gebruikersdeel", async () => {
     await expect(alice.api.account.saveTour({ tour: "admin", version: 1, status: "completed" })).rejects.toMatchObject({ code: "FORBIDDEN", message: "NOT_ADMIN" });
+    await expect(alice.api.account.saveTour({ tour: "admin-server", version: 1, status: "completed" })).rejects.toMatchObject({ code: "FORBIDDEN", message: "NOT_ADMIN" });
+    expect(await admin.api.account.saveTour({ tour: "admin-server", version: 1, status: "skipped" })).toMatchObject({ tour: "admin-server", version: 1 });
+    await admin.api.account.resetTour({ tour: "admin-server" });
     await admin.api.account.saveTour({ tour: "admin", version: 2, status: "completed" });
     await admin.api.account.saveTour({ tour: "user", version: 1, status: "completed" });
     const t = await admin.api.account.tours();

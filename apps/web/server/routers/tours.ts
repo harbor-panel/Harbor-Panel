@@ -17,7 +17,7 @@ export const tourAccount: Pick<Implementation["account"], "tours" | "saveTour" |
 
   saveTour: async ({ input, ctx }) => {
     forbidApiKey(ctx);
-    if (input.tour === "admin" && !isFullAdmin(ctx)) throw new TRPCError({ code: "FORBIDDEN", message: "NOT_ADMIN" });
+    if ((input.tour === "admin" || input.tour === "admin-server") && !isFullAdmin(ctx)) throw new TRPCError({ code: "FORBIDDEN", message: "NOT_ADMIN" });
     const userId = ctx.session!.userId;
     // Nooit terug naar een lagere versie (twee tabbladen, of een oude client na een update).
     const [row] = await getDb()

@@ -1,5 +1,5 @@
 {
-  "id": "2c0552fc-76e2-4667-82f8-30caa470a233",
+  "id": "73de368b-2fd1-4310-91f4-483e54abe14b",
   "prevId": "fd69fc71-7ed2-4af1-9ea4-13df2342a19e",
   "version": "7",
   "dialect": "postgresql",
@@ -14051,7 +14051,7 @@
       "checkConstraints": {
         "user_tours_tour": {
           "name": "user_tours_tour",
-          "value": "\"user_tours\".\"tour\" in ('user', 'admin', 'server')"
+          "value": "\"user_tours\".\"tour\" in ('user', 'admin', 'server', 'admin-server')"
         },
         "user_tours_status": {
           "name": "user_tours_status",

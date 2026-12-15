@@ -87,6 +87,7 @@ export function AdminServerTabs({ server }: { server: ServerDetail }) {
           key={x.id}
           href={x.href}
           aria-current={x.current ? "page" : undefined}
+          data-tour={x.tour}
           className={cn(
             "-mb-px inline-flex min-h-11 snap-start items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4",
             x.active ? "border-admin text-foreground [&_svg]:text-admin" : "border-transparent text-muted-foreground hover:text-foreground",

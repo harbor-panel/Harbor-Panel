@@ -46,6 +46,14 @@ export function TourRestartCard({ admin }: { admin: boolean }) {
             <p className="text-xs text-muted-foreground">{line("admin")}</p>
           </div>
         )}
+        {admin && (
+          <div className="space-y-1">
+            <Button variant="outline" onClick={() => startTour("admin-server")} data-testid="tour-restart-admin-server">
+              {t.restartAdminServer}
+            </Button>
+            <p className="text-xs text-muted-foreground">{line("admin-server")}</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

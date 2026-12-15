@@ -39,7 +39,7 @@ export default function AdminServerLayout({ children }: { children: ReactNode })
                 <code className="font-mono">{s.shortId}</code> · {s.templateName} · {s.node.name}
               </p>
             </div>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" data-tour="admin-open-server">
               <Link href={`/servers/${s.uuid}`}>
                 <ExternalLink /> {t.adminServer.openServer}
               </Link>

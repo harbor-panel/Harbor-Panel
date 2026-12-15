@@ -218,6 +218,7 @@ function PaletteDialog({ me, onClose }: { me: Me; onClose: () => void }) {
     fixed.push({ id: "act:tour", group: p.groups.actions, label: o.tour.palette, icon: GraduationCap, run: () => (onClose(), startTour("user")), keywords: "tour rondleiding help uitleg onboarding" });
     fixed.push({ id: "act:tour-server", group: p.groups.actions, label: o.tour.paletteServer, icon: GraduationCap, run: () => (onClose(), startTour("server")), keywords: "tour rondleiding server help uitleg" });
     if (me.isAdmin && me.totpVerified) fixed.push({ id: "act:tour-admin", group: p.groups.actions, label: o.tour.paletteAdmin, icon: GraduationCap, run: () => (onClose(), startTour("admin")), keywords: "tour rondleiding beheer admin help" });
+    if (me.isAdmin && me.totpVerified) fixed.push({ id: "act:tour-admin-server", group: p.groups.actions, label: o.tour.paletteAdminServer, icon: GraduationCap, run: () => (onClose(), startTour("admin-server")), keywords: "tour rondleiding beheer admin server help" });
     // Zonder zoekterm: de huidige werkruimte ruim, de andere kort; met zoekterm max. 6 per werkruimte.
     pages.forEach((list, i) => out.push(...(s ? list.filter(match) : list).slice(0, s ? 6 : i === 0 ? 10 : 4)));
     out.push(...(s ? fixed.filter(match) : fixed));
