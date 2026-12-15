@@ -203,7 +203,11 @@ export const errorsAdmin: Implementation["admin"]["errors"] = {
   },
   resolve: async ({ input, ctx }) => {
     const g = schema.errorGroups;
-    const done = await getDb().update(g).set({ resolvedAt: new Date(), resolvedBy: ctx.session!.userId }).where(and(inArray(g.id, input.ids), isNull(g.resolvedAt))).returning({ id: g.id });
+    const now = new Date();
+    const done = await getDb().update(g).set({ resolvedAt: now, resolvedBy: ctx.session!.userId }).where(and(inArray(g.id, input.ids), isNull(g.resolvedAt))).returning({ id: g.id, source: g.source, serverId: g.serverId });
+    // Een opgeloste crash telt ook op de serverpagina en de kaarten als gezien.
+    const crashed = [...new Set(done.filter((d) => d.source === "server_crash" && d.serverId !== null).map((d) => d.serverId!))];
+    if (crashed.length) await getDb().update(schema.servers).set({ crashAcknowledgedAt: now }).where(inArray(schema.servers.id, crashed));
     await logActivity({ action: "admin.errors.resolve", userId: ctx.session!.userId, metadata: { ids: done.map((d) => d.id) }, ip: ctx.ip });
     return { ok: true };
   },

@@ -31,6 +31,17 @@ describe("bel met meldingen", () => {
   });
 });
 
+describe("crashmelding in de bel", () => {
+  it("Gezien markeert de crash van die server als gezien", async () => {
+    const { bodies } = renderWithTrpc(<NotificationBell />, en());
+    await screen.findByTestId("unread-count");
+    fireEvent.pointerDown(screen.getByTestId("notification-bell"), { button: 0, ctrlKey: false });
+    const items = await screen.findAllByTestId("inbox-item");
+    fireEvent.click(within(items[0]!).getByTestId("inbox-crash-seen"));
+    await waitFor(() => expect(inputs(bodies, "servers.acknowledgeCrash")).toEqual([{ uuid: GAME }]));
+  });
+});
+
 describe("meldingsinstellingen op het account", () => {
   it("zonder SMTP: e-mail niet beschikbaar; voorkeuren per gebeurtenis opslaan; admin-gebeurtenissen alleen voor admins", async () => {
     const { bodies } = renderWithTrpc(<NotificationSettingsCards isAdmin={false} />, en("user"));

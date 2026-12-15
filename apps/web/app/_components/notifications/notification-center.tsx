@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, Bell, CheckCheck, CheckCircle2, Info, Mail, XCircle } from "lucide-react";
+import { AlertTriangle, Bell, Check, CheckCheck, CheckCircle2, Info, Mail, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ADMIN_NOTIFICATION_EVENTS, NotificationEvent, type ChannelPrefs, type InboxItem, type NotificationChannel, type NotificationSettings } from "@panel/api/schemas";
@@ -107,7 +107,7 @@ function InboxRow({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
     </div>
   );
   return (
-    <li className="border-b border-border last:border-0" data-testid="inbox-item">
+    <li className="relative border-b border-border last:border-0" data-testid="inbox-item">
       {item.link ? (
         <Link href={item.link} onClick={onOpen} className="block hover:bg-accent">
           {body}
@@ -117,7 +117,27 @@ function InboxRow({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
           {body}
         </button>
       )}
+      {item.event === "server_crashed" && item.server && !item.readAt && <CrashSeenButton uuid={item.server.uuid} />}
     </li>
+  );
+}
+
+/** "Gezien" bij een crashmelding: zelfde als op de serverpagina (melding, bel en foutenoverzicht in één keer). */
+function CrashSeenButton({ uuid }: { uuid: string }) {
+  const t = useT().problemHelp;
+  const utils = trpc.useUtils();
+  const ack = trpc.servers.acknowledgeCrash.useMutation({
+    onSuccess: () => {
+      void utils.inbox.unreadCount.invalidate();
+      void utils.inbox.list.invalidate();
+      void utils.servers.problems.invalidate({ uuid });
+      void utils.servers.list.invalidate();
+    },
+  });
+  return (
+    <Button size="sm" variant="outline" className="absolute bottom-2 right-3 h-7 bg-popover px-2 text-xs" disabled={ack.isPending} onClick={() => ack.mutate({ uuid })} title={t.acknowledgeHint} data-testid="inbox-crash-seen">
+      <Check /> {t.acknowledge}
+    </Button>
   );
 }
 

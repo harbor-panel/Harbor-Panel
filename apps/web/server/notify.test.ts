@@ -250,6 +250,28 @@ describe("meldingen vanuit de remote-API", () => {
     expect((await player.api.servers.list()).find((x) => x.uuid === uuid)!.recentCrashes).toBe(1);
   });
 
+  it("crash gezien op één plek: bel gelezen, foutgroep opgelost (admin); oplossen in Fouten telt ook als gezien", async () => {
+    const db = getDb();
+    const N = schema.notifications, G = schema.errorGroups;
+    const note = async () => (await db.insert(N).values({ userId: player.id, event: "server_crashed", level: "error", title: "crash", body: "", serverId }).returning())[0]!.id;
+    const group = async (f: string) => (await db.insert(G).values({ fingerprint: f, source: "server_crash", kind: "exit", cause: "x", lastMessage: "x", serverId }).returning())[0]!.id;
+    const n1 = await note();
+    const g1 = await group(`test-crash-${Date.now()}-a`);
+    await player.api.servers.acknowledgeCrash({ uuid });
+    expect((await db.select().from(N).where(eq(N.id, n1)))[0]!.readAt).toBeInstanceOf(Date);
+    expect((await db.select().from(G).where(eq(G.id, g1)))[0]!.resolvedAt).toBeNull(); // een speler lost geen admin-fout op
+    await admin.api.servers.acknowledgeCrash({ uuid });
+    expect((await db.select().from(G).where(eq(G.id, g1)))[0]!.resolvedAt).toBeInstanceOf(Date);
+
+    // Oplossen in Beheer › Fouten markeert de crash op de serverpagina als gezien.
+    await new Promise((r) => setTimeout(r, 5));
+    await event(post(`/api/remote/servers/${uuid}/event`, crashBody), params({ uuid }));
+    expect((await player.api.servers.problems({ uuid })).crashedAt).toBeInstanceOf(Date);
+    const g2 = await group(`test-crash-${Date.now()}-b`);
+    await admin.api.admin.errors.resolve({ ids: [g2] });
+    expect((await player.api.servers.problems({ uuid })).crashedAt).toBeNull();
+  });
+
   it("dezelfde URL bij server en eigenaar wordt één keer gebruikt", async () => {
     await player.api.account.setWebhook({ url: GOOD2 });
     await event(post(`/api/remote/servers/${uuid}/event`, crashBody), params({ uuid }));

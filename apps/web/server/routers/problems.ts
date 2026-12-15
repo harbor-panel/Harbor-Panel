@@ -1,11 +1,11 @@
 /** servers.problems: bekende oorzaken van de laatste crash (zie ../problem-help); servers.acknowledgeCrash: melding gezien. */
 import { ProblemCode, type Implementation } from "@panel/api";
-import { and, desc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull } from "drizzle-orm";
 import { logActivity } from "../activity";
 import { daemonFor } from "../daemon";
 import { getDb, schema } from "../db";
 import { findProblems, parseProblems } from "../problem-help";
-import { liveViews, requireServer } from "../servers-data";
+import { isFullAdmin, liveViews, requireServer } from "../servers-data";
 
 const DAY = 24 * 3600_000;
 
@@ -34,7 +34,19 @@ export const problemServers: Pick<Implementation["servers"], "problems" | "ackno
 
   acknowledgeCrash: async ({ ctx, input }) => {
     const { bundle } = await requireServer(ctx, input.uuid, "console.read");
-    await getDb().update(schema.servers).set({ crashAcknowledgedAt: new Date() }).where(eq(schema.servers.id, bundle.server.id));
+    const now = new Date();
+    const uid = ctx.session!.userId;
+    await getDb().update(schema.servers).set({ crashAcknowledgedAt: now }).where(eq(schema.servers.id, bundle.server.id));
+    // Op één plek afhandelen: de crashmeldingen in de bel van deze gebruiker zijn daarmee gelezen, en voor een
+    // admin is de crashgroep in het foutenoverzicht opgelost.
+    await getDb()
+      .update(schema.notifications)
+      .set({ readAt: now })
+      .where(and(eq(schema.notifications.userId, uid), eq(schema.notifications.serverId, bundle.server.id), eq(schema.notifications.event, "server_crashed"), isNull(schema.notifications.readAt)));
+    if (isFullAdmin(ctx)) {
+      const g = schema.errorGroups;
+      await getDb().update(g).set({ resolvedAt: now, resolvedBy: uid }).where(and(eq(g.serverId, bundle.server.id), eq(g.source, "server_crash"), isNull(g.resolvedAt)));
+    }
     await logActivity({ action: "server.crash.acknowledge", userId: ctx.session!.userId, serverId: bundle.server.id, ip: ctx.ip, ctx });
     return { ok: true };
   },
