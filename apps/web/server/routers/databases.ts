@@ -7,7 +7,7 @@ import { getDb, schema } from "../db";
 import { assertHostNode } from "../node-role";
 import { decrypt, encrypt, randomToken } from "../lib/crypto";
 import { createDatabase, dropDatabase, setPassword, testHost } from "../lib/mariadb";
-import { call, daemonFor } from "../daemon";
+import { DaemonHttpError, daemonFor, toTrpcError } from "../daemon";
 import { apiKeyOf } from "../apikey";
 import { isFullAdmin, requireServer, type ServerAccess } from "../servers-data";
 import { issueToken, pmaAccess, pmaEnabled, pmaHasAccess } from "../pma";
@@ -184,10 +184,12 @@ export const databases: Implementation["databases"] = {
     }
     const cred = (h: HostRow) => ({ name: r.d.name, host: h.host, port: h.port, username: r.d.username, password });
     try {
-      await call(() => daemonFor(b.node).moveDatabase(b.server.uuid, { from: cred(r.h), to: cred(to) }));
+      await daemonFor(b.node).moveDatabase(b.server.uuid, { from: cred(r.h), to: cred(to) });
     } catch (e) {
       await dropDatabase(to, r.d.name, r.d.username).catch(() => {});
-      throw e;
+      // Oudere daemon zonder dit endpoint.
+      if (e instanceof DaemonHttpError && e.status === 404 && /unknown path/i.test(e.message)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DAEMON_TOO_OLD" });
+      throw toTrpcError(e);
     }
     const [row] = await getDb().update(schema.databases).set({ hostId: to.id }).where(eq(schema.databases.id, r.d.id)).returning();
     // De bron pas na de omzetting weg; lukt dat niet, dan blijft er een kopie staan (gelogd), de site gebruikt al het doel.

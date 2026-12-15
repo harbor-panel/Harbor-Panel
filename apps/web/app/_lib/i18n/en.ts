@@ -1416,6 +1416,7 @@ export const en = {
       ALLOCATION_NOT_FOUND: "That port does not belong to this server.",
       DATABASE_HOST_NOT_ALLOWED: "This database host is not linked to this server.",
       DATABASE_SAME_HOST: "The database is already on this database host.",
+      DAEMON_TOO_OLD: "The daemon of this node is too old for this. Update the node first (Admin › Nodes).",
       DATABASE_HOST_NOT_FOUND: "That database host does not exist (anymore).",
       DATABASE_HOST_OTHER_NODE: "A MariaDB managed by the daemon of another node cannot be reached from this server. Pick a host on this node or an external host.",
       ALREADY_SUBUSER: "This user already has access.",

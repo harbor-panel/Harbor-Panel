@@ -1416,6 +1416,7 @@ export const nl: Dict = {
       ALLOCATION_NOT_FOUND: "Die poort hoort niet bij deze server.",
       DATABASE_HOST_NOT_ALLOWED: "Deze databaseserver is niet aan deze server gekoppeld.",
       DATABASE_SAME_HOST: "De database staat al op deze databaseserver.",
+      DAEMON_TOO_OLD: "De daemon van deze node is te oud hiervoor. Werk de node eerst bij (Beheer › Nodes).",
       DATABASE_HOST_NOT_FOUND: "Die databaseserver bestaat niet (meer).",
       DATABASE_HOST_OTHER_NODE: "Een MariaDB die de daemon van een andere node beheert, is vanaf deze server niet bereikbaar. Kies een host op deze node of een externe host.",
       ALREADY_SUBUSER: "Deze gebruiker heeft al toegang.",
