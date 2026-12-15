@@ -2,6 +2,7 @@
 import { KeyRound, ShieldOff, SquareTerminal } from "lucide-react";
 import Link from "next/link";
 import { CopyButton } from "@/app/_components/copy-button";
+import { RequestTerminal } from "@/app/_components/server/terminal-request";
 import { NoPermission } from "@/app/_components/server/no-permission";
 import { WebTerminal } from "@/app/_components/server/web-terminal";
 import { Card, CardContent } from "@/app/_components/ui/card";
@@ -21,6 +22,7 @@ export default function TerminalPage() {
         <div className="max-w-md space-y-2">
           <ShieldOff className="mx-auto size-6" />
           <p>{s.suspended ? t.errors.messages.SUSPENDED : !s.terminal.globalEnabled ? tt.disabledGlobal : tt.disabled}</p>
+          {s.isOwner && !s.suspended && s.terminal.globalEnabled && !s.terminal.serverAllowed && <RequestTerminal uuid={s.uuid} requestedAt={s.terminal.requestedAt} />}
         </div>
       </Card>
     );

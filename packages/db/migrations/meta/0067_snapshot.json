@@ -1,5 +1,5 @@
 {
-  "id": "e6d0c7a7-15c3-429a-b2ad-11d944fd94ac",
+  "id": "2c0552fc-76e2-4667-82f8-30caa470a233",
   "prevId": "fd69fc71-7ed2-4af1-9ea4-13df2342a19e",
   "version": "7",
   "dialect": "postgresql",
@@ -355,6 +355,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'both'"
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -11723,6 +11729,12 @@
         "alias": {
           "name": "alias",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terminal_requested_at": {
+          "name": "terminal_requested_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

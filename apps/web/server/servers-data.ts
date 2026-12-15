@@ -184,7 +184,7 @@ export function toDetail(
     domainsAllowed: b.server.type === "web" || (b.server.domainsAllowed && b.node.supportsDomains),
     sleep: { supported: templateSleepCapable(b.template), enabled: b.server.sleepEnabled, idleMinutes: b.server.sleepIdleMinutes, message: b.server.sleepPromo },
     network: network ?? { role: "none", members: [], proxy: null, connectAddress: null, forcedHosts: [], forcedHostSuggestions: [] },
-    terminal: { enabled: terminalGlobal && b.server.terminalAllowed && !b.server.suspendedAt, serverAllowed: b.server.terminalAllowed, globalEnabled: terminalGlobal },
+    terminal: { enabled: terminalGlobal && b.server.terminalAllowed && !b.server.suspendedAt, serverAllowed: b.server.terminalAllowed, globalEnabled: terminalGlobal, requestedAt: b.server.terminalAllowed ? null : b.server.terminalRequestedAt },
     installedAt: live?.installedAt !== undefined ? live.installedAt : b.server.installedAt,
     createdAt: b.server.createdAt,
   };

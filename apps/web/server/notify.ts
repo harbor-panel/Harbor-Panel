@@ -126,6 +126,7 @@ export type NotifyEvent =
   | { kind: "error_new"; groupId: number; source: string; errorKind: string; cause: string; count: number; reopened: boolean }
   /** Admin: nieuw admin-account (Beheer › Gebruikers) of een bestaande gebruiker admin gemaakt; `by` = de admin die het deed. */
   | { kind: "admin_created"; userId: number; name: string; username: string | null; by: string; promoted: boolean }
+  | { kind: "terminal_requested"; by: string }
   /** Een eigen domein is vanzelf geverifieerd (./auto-verify.ts): webdomein, maildomein of zone op de eigen DNS. */
   | { kind: "domain_active"; hostname: string; domainKind: "web" | "mail" | "dns"; refId: number }
   /** Admin: een pakket kon niet helemaal geleverd worden (abonnement "deels geleverd"; opnieuw proberen onder Beheer › Facturatie). */
@@ -162,6 +163,7 @@ export function prefKeyOf(e: NotifyEvent): NotificationEvent {
     case "backup_verify_failed":
       return "backup_failed";
     case "admin_created":
+    case "terminal_requested":
       return "admin_security";
     case "login_method":
       return "login_new_ip";
@@ -179,7 +181,7 @@ export function adminPrefKeyOf(e: NotifyEvent): NotificationEvent | null {
   if (e.kind === "panel_update") return "panel_update";
   if (e.kind === "mail_send_limit" || e.kind === "mail_ip_blocked") return "mail_security";
   if (e.kind === "error_new") return "error_new";
-  if (e.kind === "admin_created") return "admin_security";
+  if (e.kind === "admin_created" || e.kind === "terminal_requested") return "admin_security";
   if (e.kind === "plan_delivery") return "error_new";
   return null;
 }
@@ -229,6 +231,7 @@ export const COALESCE_MS: Record<NotifyEvent["kind"], number> = {
   error_new: 3_600_000,
   // Elk nieuw admin-account is een eigen bericht (dedupKey per gebruiker).
   admin_created: 1_000,
+  terminal_requested: 1_000,
   // Per domein (dedupKey); gebeurt één keer per verificatie.
   domain_active: 60_000,
   // Per abonnement (dedupKey).
@@ -530,6 +533,13 @@ export function buildMessage(e: NotifyEvent, server: Target["server"], opts: { r
     if (e.username) f.push({ name: "Username", value: clip(e.username, 64), inline: true });
     f.push({ name: "Did you not expect this?", value: "Check the activity log and remove the admin right under Admin › Users." });
     link = e.userId ? `/admin/users/${e.userId}` : "/admin/users";
+  }
+  if (e.kind === "terminal_requested") {
+    title = "Terminal requested";
+    level = "info";
+    describe = (b) => `${b(clip(e.by, 100))} asks to turn on the web terminal and SSH for this server.`;
+    f.push({ name: "Turn it on", value: "Admin › the server › Network & access › Terminal and SSH." });
+    link = server ? `/admin/servers/${server.uuid}/network` : "/admin/servers";
   }
   if (e.kind === "domain_active") {
     title = "Domain active";

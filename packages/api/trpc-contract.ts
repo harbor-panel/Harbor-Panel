@@ -341,6 +341,11 @@ export const contract = {
      */
     terminalToken: mutation("user", server.extend({ refresh: z.boolean().default(false) }), s.TerminalToken),
     /**
+     * Eigenaar: de terminal aanvragen als een admin hem voor deze server uit heeft staan. Admins krijgen een melding
+     * (bel, admin-webhook). BAD_REQUEST `TERMINAL_ALREADY_ALLOWED`; één keer per 24 uur (CONFLICT `TERMINAL_ALREADY_REQUESTED`).
+     */
+    requestTerminal: mutation("user", server, z.object({ requestedAt: z.date() })),
+    /**
      * Zelf een server maken binnen het eigen quotum (FORBIDDEN `NO_QUOTA`, PRECONDITION_FAILED
      * `QUOTA_EXCEEDED: <resource>`, `TEMPLATE_NOT_ALLOWED`, `NODE_NOT_ALLOWED`, `NO_FREE_ALLOCATIONS`).
      * Atomair: parallelle aanroepen kunnen het quotum niet overschrijden. Het panel kiest de eerste vrije poort(en)

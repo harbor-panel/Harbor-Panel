@@ -184,6 +184,7 @@ export function createMock(): Implementation {
     apiKeys: [] as s.ApiKey[],
     /** Servers zonder webterminal; nieuwe servers komen hier vanzelf in (standaard uit), de voorbeeldservers niet. */
     terminalDisabled: new Set<string>(),
+    terminalRequested: new Map<string, Date>(),
     /** Zelf gekozen database-hosts per server (ontbreekt = automatisch, host 1). */
     dbHostLinks: new Map<string, number[]>(),
     phpSettings: new Map<string, s.PhpSettings>(),
@@ -264,7 +265,7 @@ export function createMock(): Implementation {
     const { ownerId, ...rest } = x;
     const sub = db.subusers.find((u) => u.serverUuid === x.uuid && u.userId === uid);
     const serverAllowed = !db.terminalDisabled.has(x.uuid);
-    const terminal = { serverAllowed, globalEnabled: db.settings.terminalEnabled, enabled: serverAllowed && db.settings.terminalEnabled && !x.suspended };
+    const terminal = { serverAllowed, globalEnabled: db.settings.terminalEnabled, enabled: serverAllowed && db.settings.terminalEnabled && !x.suspended, requestedAt: serverAllowed ? null : (db.terminalRequested.get(x.uuid) ?? null) };
     return { ...rest, network: network(x), terminal, isOwner: ownerId === uid, permissions: ownerId === uid || uid === 1 ? [...ALL_PERMISSIONS] : (sub?.permissions ?? []) };
   };
   const me = (session: SessionCtx): s.Me => ({
@@ -687,6 +688,15 @@ export function createMock(): Implementation {
         const x = srv(input.uuid);
         if (!db.settings.terminalEnabled || db.terminalDisabled.has(x.uuid)) throw new TRPCError({ code: "FORBIDDEN", message: "TERMINAL_DISABLED" });
         return { token: "mock.terminal.token", socketUrl: `wss://node1.test/api/servers/${input.uuid}/terminal`, expiresAt: new Date(Date.now() + 10 * 60_000) };
+      },
+      requestTerminal: ({ input }) => {
+        const x = srv(input.uuid);
+        if (!db.terminalDisabled.has(x.uuid)) throw new TRPCError({ code: "BAD_REQUEST", message: "TERMINAL_ALREADY_ALLOWED" });
+        const prev = db.terminalRequested.get(x.uuid);
+        if (prev && Date.now() - prev.getTime() < 24 * 3600_000) throw new TRPCError({ code: "CONFLICT", message: "TERMINAL_ALREADY_REQUESTED" });
+        const now = new Date();
+        db.terminalRequested.set(x.uuid, now);
+        return { requestedAt: now };
       },
       rename: ({ input }) => ((srv(input.uuid).name = input.name), ok),
       updateVariables: ({ input }) => {
@@ -1394,7 +1404,7 @@ export function createMock(): Implementation {
           return { custom: input.custom, hostIds: db.dbHostLinks.get(input.uuid) ?? [], automaticHostId: 1 };
         },
         setAlias: ({ input }) => ((srv(input.uuid).alias = input.alias?.trim() || null), ok),
-        setTerminalAllowed: ({ input }) => (srv(input.uuid), input.allowed ? db.terminalDisabled.delete(input.uuid) : db.terminalDisabled.add(input.uuid), ok),
+        setTerminalAllowed: ({ input }) => (srv(input.uuid), input.allowed ? (db.terminalDisabled.delete(input.uuid), db.terminalRequested.delete(input.uuid)) : db.terminalDisabled.add(input.uuid), ok),
         setSleepMessage: ({ input }) => ((srv(input.uuid).sleep = { ...srv(input.uuid).sleep, message: input.message?.trim() || null }), ok),
         setSuspended: ({ input }) => {
           const x = srv(input.uuid);

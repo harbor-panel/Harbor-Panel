@@ -621,7 +621,7 @@ export const admin = {
 
     setTerminalAllowed: async ({ input, ctx }) => {
       const b = await mustServer(input.uuid);
-      await getDb().update(schema.servers).set({ terminalAllowed: input.allowed }).where(eq(schema.servers.id, b.server.id));
+      await getDb().update(schema.servers).set({ terminalAllowed: input.allowed, ...(input.allowed ? { terminalRequestedAt: null } : {}) }).where(eq(schema.servers.id, b.server.id));
       await logActivity({ action: "admin.server.terminal", userId: uid(ctx), serverId: b.server.id, metadata: { allowed: input.allowed }, ip: ctx.ip, ctx });
       return ok;
     },

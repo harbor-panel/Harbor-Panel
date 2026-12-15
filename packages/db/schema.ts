@@ -429,6 +429,8 @@ export const servers = pgTable("servers", {
   databaseHostsCustom: boolean("database_hosts_custom").notNull().default(false),
   /** Alias van de admin (vrije tekst, bv. play.example.com) die gebruikers als adres zien. */
   alias: text("alias"),
+  /** De eigenaar vroeg de terminal aan (servers.requestTerminal); leeg zodra een admin hem aanzet. */
+  terminalRequestedAt: ts("terminal_requested_at"),
   domainsAllowed: boolean("domains_allowed").notNull().default(false),
   /** Webterminal/SSH-shell toegestaan (admin; globaal: setting terminal_enabled). Nieuwe servers: uit tot een admin hem aanzet. */
   terminalAllowed: boolean("terminal_allowed").notNull().default(false),

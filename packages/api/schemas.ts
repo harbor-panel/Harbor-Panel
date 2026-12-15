@@ -493,7 +493,9 @@ export const ServerDetail = ServerSummary.extend({
    * Webterminal/SSH-shell. `enabled` = globaal aan (`Settings.terminalEnabled`) én voor deze server toegestaan
    * (`serverAllowed`, admin) én niet opgeschort; het recht `terminal` staat los daarvan in `permissions`.
    */
-  terminal: z.object({ enabled: z.boolean(), serverAllowed: z.boolean(), globalEnabled: z.boolean() }).default({ enabled: false, serverAllowed: false, globalEnabled: true }),
+  terminal: z
+    .object({ enabled: z.boolean(), serverAllowed: z.boolean(), globalEnabled: z.boolean(), /** Aangevraagd door de eigenaar, nog niet aangezet. */ requestedAt: z.date().nullable().default(null) })
+    .default({ enabled: false, serverAllowed: false, globalEnabled: true, requestedAt: null }),
   installedAt: z.date().nullable(),
   createdAt: z.date(),
 });

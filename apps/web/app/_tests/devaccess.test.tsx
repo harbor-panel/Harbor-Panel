@@ -11,6 +11,7 @@ import { planTry } from "@/app/_components/developers/try-it";
 import AccountPage from "@/app/(panel)/account/page";
 import { apiKeyName, metadataText } from "@/app/_components/admin/activity";
 import { closeText, WebTerminal } from "@/app/_components/server/web-terminal";
+import { RequestTerminal } from "@/app/_components/server/terminal-request";
 import { TerminalAllowedSection, TerminalSettingsCard } from "@/app/_components/admin/terminal-toggles";
 import { quickstart } from "@/app/_lib/api-examples";
 import { getT } from "@/app/_lib/i18n";
@@ -418,5 +419,19 @@ describe("admin: terminal-schakelaars", () => {
     fireEvent.click(await screen.findByTestId("terminal-enabled"));
     await waitFor(() => expect(inputs(bodies, "admin.settings.update")).toEqual([{ terminalEnabled: false }]));
     await waitFor(() => expect(screen.getByTestId("terminal-settings").textContent).toContain("Geblokkeerd"));
+  });
+});
+
+describe("terminal aanvragen", () => {
+  it("eigenaar vraagt aan; daarna de datum, en de admin ziet het bij de schakelaar", async () => {
+    const { bodies } = renderWithTrpc(<RequestTerminal uuid={SITE} requestedAt={null} />, { session: sessionFor("user") });
+    fireEvent.click(screen.getByTestId("terminal-request"));
+    await waitFor(() => expect(inputs(bodies, "servers.requestTerminal")).toEqual([{ uuid: SITE }]));
+    cleanup();
+    renderWithTrpc(<RequestTerminal uuid={SITE} requestedAt={new Date("2026-12-01T10:00:00Z")} />, { session: sessionFor("user") });
+    expect(screen.getByTestId("terminal-requested").textContent).toContain("Aangevraagd op");
+    cleanup();
+    renderWithTrpc(<TerminalAllowedSection uuid={SITE} allowed={false} globalEnabled requestedAt={new Date("2026-12-01T10:00:00Z")} />, { session: sessionFor("admin") });
+    expect(screen.getByTestId("terminal-requested-admin").textContent).toContain("aangevraagd");
   });
 });

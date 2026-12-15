@@ -6,10 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app
 import { Checkbox } from "@/app/_components/ui/checkbox";
 import { Skeleton } from "@/app/_components/ui/skeleton";
 import { errorText } from "@/app/_lib/errors";
+import { formatDate } from "@/app/_lib/format";
 import { useT } from "@/app/_lib/i18n";
 
 /** Admin, serverpagina: webterminal/SSH-shell voor deze server toestaan. */
-export function TerminalAllowedSection({ uuid, allowed, globalEnabled }: { uuid: string; allowed: boolean; globalEnabled: boolean }) {
+export function TerminalAllowedSection({ uuid, allowed, globalEnabled, requestedAt = null }: { uuid: string; allowed: boolean; globalEnabled: boolean; requestedAt?: Date | null }) {
   const d = useT().devaccess.admin;
   const utils = trpc.useUtils();
   const m = trpc.admin.servers.setTerminalAllowed.useMutation({ onSuccess: () => utils.servers.get.invalidate({ uuid }) });
@@ -29,6 +30,11 @@ export function TerminalAllowedSection({ uuid, allowed, globalEnabled }: { uuid:
           <Checkbox checked={allowed} disabled={m.isPending} onChange={(e) => m.mutate({ uuid, allowed: e.target.checked })} data-testid="terminal-allowed" />
           {d.allowHere}
         </label>
+        {!allowed && requestedAt && (
+          <p className="text-sm text-warning" data-testid="terminal-requested-admin">
+            {d.requestedBy(formatDate(requestedAt))}
+          </p>
+        )}
         {!globalEnabled && <p className="text-xs text-muted-foreground">{d.globalToggleText}</p>}
         {m.error && <p className="text-sm text-destructive">{errorText(m.error)}</p>}
       </CardContent>

@@ -13,6 +13,7 @@ import { signBrowserJwt } from "../lib/jwt";
 import { buildServerSpec, templateSleepCapable, validateVariables } from "../spec";
 import { serverNetwork } from "../network";
 import { getTerminalEnabled } from "../settings";
+import { notify } from "../notify";
 import { forbidApiKey, keyAllowsServer } from "../apikey";
 import { imagePolicyOf, isFullAdmin, fetchServers, limitsOf, sleepOf, autoRestartOf, requireServer, isSuspendedFor, serverVariables, toDetail, toSummary, liveViews, type ServerBundle } from "../servers-data";
 
@@ -34,7 +35,7 @@ export async function currentSpec(b: ServerBundle, opts: { startOnInstall?: bool
 
 export const servers: Pick<
   Implementation["servers"],
-  "list" | "get" | "stats" | "power" | "sendCommand" | "consoleToken" | "terminalToken" | "rename" | "updateVariables" | "reinstall" | "activity" | "updateSleep" | "updateImagePolicy" | "updateImageNow"
+  "list" | "get" | "stats" | "power" | "sendCommand" | "consoleToken" | "terminalToken" | "requestTerminal" | "rename" | "updateVariables" | "reinstall" | "activity" | "updateSleep" | "updateImagePolicy" | "updateImageNow"
 > = {
   list: async ({ input, ctx }) => {
     const uid = ctx.session!.userId;
@@ -142,6 +143,24 @@ export const servers: Pick<
     });
     if (!input.refresh) await logActivity({ action: "server.terminal.open", userId: ctx.session!.userId, serverId: a.bundle.server.id, ip: ctx.ip, ctx });
     return { token, socketUrl: `wss://${nodeHost(a.bundle.node)}/api/servers/${a.bundle.server.uuid}/terminal`, expiresAt: new Date(claims.exp * 1000) };
+  },
+
+  requestTerminal: async ({ input, ctx }) => {
+    const a = await requireServer(ctx, input.uuid, "owner", { mutates: true });
+    const srv = a.bundle.server;
+    if (srv.terminalAllowed) throw new TRPCError({ code: "BAD_REQUEST", message: "TERMINAL_ALREADY_ALLOWED" });
+    const now = new Date();
+    // Atomair: twee klikken tegelijk geven één melding.
+    const [row] = await getDb()
+      .update(schema.servers)
+      .set({ terminalRequestedAt: now })
+      .where(and(eq(schema.servers.id, srv.id), or(sql`${schema.servers.terminalRequestedAt} is null`, sql`${schema.servers.terminalRequestedAt} < now() - interval '24 hours'`)))
+      .returning({ id: schema.servers.id });
+    if (!row) throw new TRPCError({ code: "CONFLICT", message: "TERMINAL_ALREADY_REQUESTED" });
+    const [u] = await getDb().select({ name: schema.users.name, loginUsername: schema.users.loginUsername }).from(schema.users).where(eq(schema.users.id, ctx.session!.userId));
+    await notify({ kind: "terminal_requested", by: u?.name ?? u?.loginUsername ?? `user ${ctx.session!.userId}` }, { server: { uuid: srv.uuid, name: srv.name }, hooks: [], admin: true });
+    await logActivity({ action: "server.terminal.request", userId: ctx.session!.userId, serverId: srv.id, ip: ctx.ip, ctx });
+    return { requestedAt: now };
   },
 
   rename: async ({ input, ctx }) => {

@@ -195,10 +195,19 @@ describe("REST /api/v1", () => {
 
 describe("terminal: token, recht en admin-schakelaars", () => {
   it("nieuwe server: terminal standaard uit tot een admin hem aanzet", async () => {
-    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: false, serverAllowed: false, globalEnabled: true });
+    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: false, serverAllowed: false, globalEnabled: true, requestedAt: null });
     await expect(player.api.servers.terminalToken({ uuid })).rejects.toMatchObject({ code: "FORBIDDEN", message: "TERMINAL_DISABLED" });
+    // aanvragen: alleen de eigenaar, één keer per 24 uur, admins krijgen een melding
+    await expect(helper.api.servers.requestTerminal({ uuid })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const r = await player.api.servers.requestTerminal({ uuid });
+    expect((await player.api.servers.get({ uuid })).terminal.requestedAt).toEqual(r.requestedAt);
+    await expect(player.api.servers.requestTerminal({ uuid })).rejects.toMatchObject({ code: "CONFLICT", message: "TERMINAL_ALREADY_REQUESTED" });
+    const inbox = await getDb().select().from(schema.notifications).where(and(eq(schema.notifications.userId, admin.id), eq(schema.notifications.title, "Terminal requested")));
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]!.link).toBe(`/admin/servers/${uuid}/network`);
     await admin.api.admin.servers.setTerminalAllowed({ uuid, allowed: true });
-    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: true, serverAllowed: true, globalEnabled: true });
+    await expect(player.api.servers.requestTerminal({ uuid })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "TERMINAL_ALREADY_ALLOWED" });
+    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: true, serverAllowed: true, globalEnabled: true, requestedAt: null });
   });
 
   it("eigenaar krijgt een eenmalig terminal-token (purpose, alleen recht terminal); log één keer, niet bij refresh", async () => {
@@ -230,11 +239,11 @@ describe("terminal: token, recht en admin-schakelaars", () => {
     await player.api.account.setSftpPassword({ uuid, password: "terminal-wachtwoord-1" });
     const perms = async () => ((await (await sftp(`speler.${uuid.slice(0, 8)}`, "terminal-wachtwoord-1")).json()) as { permissions: string[] }).permissions;
     expect(await perms()).toContain("terminal");
-    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: true, serverAllowed: true, globalEnabled: true });
+    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: true, serverAllowed: true, globalEnabled: true, requestedAt: null });
 
     await admin.api.admin.servers.setTerminalAllowed({ uuid, allowed: false });
     await expect(player.api.servers.terminalToken({ uuid })).rejects.toMatchObject({ code: "FORBIDDEN", message: "TERMINAL_DISABLED" });
-    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: false, serverAllowed: false, globalEnabled: true });
+    expect((await player.api.servers.get({ uuid })).terminal).toEqual({ enabled: false, serverAllowed: false, globalEnabled: true, requestedAt: null });
     expect(await perms()).not.toContain("terminal");
     await expect(player.api.admin.servers.setTerminalAllowed({ uuid, allowed: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await admin.api.admin.servers.setTerminalAllowed({ uuid, allowed: true });

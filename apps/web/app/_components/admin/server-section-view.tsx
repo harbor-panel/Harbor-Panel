@@ -56,7 +56,7 @@ function Cards({ section, server: s }: { section: AdminServerSection; server: Se
         <>
           {s.type === "game" && <PortsCard key={`p-${s.uuid}`} server={s} />}
           {s.type === "game" && <DomainsAllowedSection uuid={s.uuid} allowed={s.domainsAllowed} nodeSupportsDomains={s.node.supportsDomains} />}
-          <TerminalAllowedSection uuid={s.uuid} allowed={s.terminal.serverAllowed} globalEnabled={s.terminal.globalEnabled} />
+          <TerminalAllowedSection uuid={s.uuid} allowed={s.terminal.serverAllowed} globalEnabled={s.terminal.globalEnabled} requestedAt={s.terminal.requestedAt} />
           {features.databases && <ServerDatabaseHostsCard key={`db-${s.uuid}`} uuid={s.uuid} nodeId={s.node.id} />}
         </>
       );
