@@ -237,7 +237,9 @@ describe("meldingen vanuit de remote-API", () => {
   it("crash gezien: melding weg tot de volgende crash; gelogd", async () => {
     await event(post(`/api/remote/servers/${uuid}/event`, { ...crashBody, log_tail: ["Error: Unable to access jarfile paper.jar"] }), params({ uuid }));
     expect((await player.api.servers.problems({ uuid })).crashedAt).toBeInstanceOf(Date);
+    expect((await player.api.servers.list()).find((x) => x.uuid === uuid)!.recentCrashes).toBeGreaterThan(0);
     expect(await player.api.servers.acknowledgeCrash({ uuid })).toEqual({ ok: true });
+    expect((await player.api.servers.list()).find((x) => x.uuid === uuid)!.recentCrashes).toBe(0);
     expect(await player.api.servers.problems({ uuid })).toMatchObject({ crashedAt: null, problems: [] });
     const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "server.crash.acknowledge"));
     expect(log).toMatchObject({ serverId, userId: player.id });
@@ -245,6 +247,7 @@ describe("meldingen vanuit de remote-API", () => {
     await new Promise((r) => setTimeout(r, 5));
     await event(post(`/api/remote/servers/${uuid}/event`, crashBody), params({ uuid }));
     expect((await player.api.servers.problems({ uuid })).crashedAt).toBeInstanceOf(Date);
+    expect((await player.api.servers.list()).find((x) => x.uuid === uuid)!.recentCrashes).toBe(1);
   });
 
   it("dezelfde URL bij server en eigenaar wordt één keer gebruikt", async () => {

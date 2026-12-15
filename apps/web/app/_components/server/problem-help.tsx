@@ -54,7 +54,7 @@ export function ProblemHelpCard({ uuid, status }: { uuid: string; status: Server
   const utils = trpc.useUtils();
   const ack = trpc.servers.acknowledgeCrash.useMutation({
     // Meteen weg; daarna opnieuw ophalen (een nieuwere crash komt dan gewoon terug).
-    onSuccess: () => (utils.servers.problems.setData({ uuid }, (d) => d && { ...d, crashedAt: null, exitCode: null, problems: [] }), void utils.servers.problems.invalidate({ uuid })),
+    onSuccess: () => (utils.servers.problems.setData({ uuid }, (d) => d && { ...d, crashedAt: null, exitCode: null, problems: [] }), void utils.servers.problems.invalidate({ uuid }), void utils.servers.list.invalidate()),
   });
   // Opnieuw kijken als de server stopt; even wachten op de crashmelding van de daemon.
   useEffect(() => {

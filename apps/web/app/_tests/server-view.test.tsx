@@ -155,3 +155,15 @@ describe("alias verbergt het echte adres voor gebruikers", () => {
     expect(await screen.findByText("Ports")).toBeTruthy();
   });
 });
+
+describe("crash-teller op de kaart", () => {
+  it("toont het aantal crashes van vandaag; zonder crashes niets", async () => {
+    const server = await loadServer(GAME);
+    const r = renderWithTrpc(<ServerCard server={{ ...server, recentCrashes: 2 }} />, { session: sessionFor("user"), locale: "en" });
+    expect((await screen.findByTestId("crash-badge")).textContent).toContain("2 crashes today");
+    r.unmount();
+    renderWithTrpc(<ServerCard server={{ ...server, recentCrashes: 0 }} />, { session: sessionFor("user"), locale: "en" });
+    await screen.findByTestId("card-address");
+    expect(screen.queryByTestId("crash-badge")).toBeNull();
+  });
+});

@@ -166,6 +166,8 @@ export const en = {
     emptyText: "Servers and websites are created by an administrator. As soon as one is ready for you, it shows up here.",
   },
   server: {
+    crashesToday: (n: number) => (n === 1 ? "1 crash today" : `${n} crashes today`),
+    crashesHint: "Crashes in the last 24 hours. Mark them as seen on the server page.",
     switchServer: "Switch to another server",
     otherServers: "Other servers",
     noOtherServers: "No other servers",

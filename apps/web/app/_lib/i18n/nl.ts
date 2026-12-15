@@ -165,6 +165,8 @@ export const nl: Dict = {
     emptyText: "Servers en websites worden aangemaakt door een beheerder. Zodra er een voor je klaarstaat, zie je hem hier.",
   },
   server: {
+    crashesToday: (n: number) => (n === 1 ? "1 crash vandaag" : `${n} crashes vandaag`),
+    crashesHint: "Crashes in de afgelopen 24 uur. Markeer ze als gezien op de serverpagina.",
     switchServer: "Naar een andere server",
     otherServers: "Andere servers",
     noOtherServers: "Geen andere servers",

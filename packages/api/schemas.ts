@@ -382,6 +382,8 @@ export const ServerSummary = z.object({
   plan: z.object({ subscriptionId: Id, name: z.string() }).nullable().optional(),
   /** Poorten die bij de laatste bereikbaarheidstest (gecachet, paar minuten) van buitenaf dicht waren, bv. "25565/TCP". */
   closedPorts: z.array(z.string()).optional(),
+  /** Crashes in de afgelopen 24 uur die nog niet als gezien gemarkeerd zijn (servers.acknowledgeCrash). */
+  recentCrashes: z.number().int().optional(),
 });
 export type ServerSummary = z.infer<typeof ServerSummary>;
 

@@ -1,6 +1,6 @@
 "use client";
 import type { CSSProperties } from "react";
-import { Clock, Gamepad2, Globe, Moon, Package, Play, Unplug, Wrench } from "lucide-react";
+import { Clock, Gamepad2, Globe, Moon, Package, Play, TriangleAlert, Unplug, Wrench } from "lucide-react";
 import Link from "next/link";
 import type { ServerSummary, StatsSparkline } from "@panel/api";
 import { trpc } from "@/lib/trpc";
@@ -65,7 +65,7 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
 
   const fullAdmin = !!(me.data?.isAdmin && me.data.totpEnabled && me.data.totpVerified);
   const closedPorts = me.data?.isAdmin ? (server.closedPorts?.length ?? 0) : 0;
-  const hasBadges = server.imageUpdate.available || !!server.maintenance || (server.pendingDomains?.length ?? 0) > 0 || closedPorts > 0 || !!server.plan;
+  const hasBadges = (server.recentCrashes ?? 0) > 0 || server.imageUpdate.available || !!server.maintenance || (server.pendingDomains?.length ?? 0) > 0 || closedPorts > 0 || !!server.plan;
   const tone = STATUS_TONE[server.status];
   const canStart = server.isOwner && !server.suspended && powerAvailability(server.status).start && server.status !== "sleeping";
   return (
@@ -96,6 +96,11 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
       </div>
       {hasBadges && (
         <div className="relative -mt-1 flex flex-wrap items-center gap-1.5" data-testid="card-badges">
+          {(server.recentCrashes ?? 0) > 0 && (
+            <Badge variant="destructive" title={t.server.crashesHint} data-testid="crash-badge">
+              <TriangleAlert /> {t.server.crashesToday(server.recentCrashes!)}
+            </Badge>
+          )}
           <ImageUpdateBadge info={server.imageUpdate} />
           {server.maintenance && (
             <Badge variant="warning" data-testid="maintenance-badge">

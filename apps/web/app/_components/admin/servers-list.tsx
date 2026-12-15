@@ -1,6 +1,6 @@
 "use client";
 import { hostNodes } from "@/app/_lib/nodes";
-import { Ban, CheckCircle2, Clock, LayoutGrid, List, Play, Plus, RotateCw, Search, SlidersHorizontal, Square, X, XCircle } from "lucide-react";
+import { Ban, TriangleAlert, CheckCircle2, Clock, LayoutGrid, List, Play, Plus, RotateCw, Search, SlidersHorizontal, Square, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import type { PowerAction, ServerSummary } from "@panel/api";
@@ -306,6 +306,11 @@ export function AdminServersList() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1">
                         <StatusBadge status={s.status} lastSeenAt={s.lastSeenAt} />
+                        {(s.recentCrashes ?? 0) > 0 && (
+                          <Badge variant="destructive" title={t.server.crashesHint} data-testid="crash-badge">
+                            <TriangleAlert /> {t.server.crashesToday(s.recentCrashes!)}
+                          </Badge>
+                        )}
                         {s.suspended && (
                           <Badge variant="warning" title={s.suspended.reason ?? undefined}>
                             <Ban /> {l.suspended}

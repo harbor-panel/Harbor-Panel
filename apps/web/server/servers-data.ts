@@ -1,7 +1,7 @@
 /** Servers ophalen met alles wat ServerSummary/ServerDetail nodig heeft, plus rechten. */
 import { ALL_PERMISSIONS, type ImageUpdateInfo, type Ctx, type Permission, type ServerDetail, type ServerNetwork, type ServerStatus, type ServerSummary, type UserPublic } from "@panel/api";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, ne, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { apiKeyOf, keyAllowsServer } from "./apikey";
 import { getDb, schema } from "./db";
@@ -54,6 +54,22 @@ export async function fetchServers(where: SQL | undefined, opts: { orderBy?: "na
         .where(and(inArray(schema.subscriptionServers.serverId, ids), ne(schema.subscriptions.status, "canceled")))
     : [];
   const planBy = new Map(plansOf.map((p) => [p.serverId!, { subscriptionId: p.subscriptionId, name: p.name }]));
+  // Crashes van het laatste etmaal die nog niet als gezien gemarkeerd zijn (teller op de kaarten).
+  const crashRows = ids.length
+    ? await db
+        .select({ serverId: schema.activityLog.serverId, n: count() })
+        .from(schema.activityLog)
+        .innerJoin(schema.servers, eq(schema.servers.id, schema.activityLog.serverId))
+        .where(
+          and(
+            inArray(schema.activityLog.serverId, ids),
+            eq(schema.activityLog.action, "server.crashed"),
+            gt(schema.activityLog.at, sql`greatest(now() - interval '24 hours', coalesce(${schema.servers.crashAcknowledgedAt}, '-infinity'::timestamptz))`),
+          ),
+        )
+        .groupBy(schema.activityLog.serverId)
+    : [];
+  const crashBy = new Map(crashRows.map((c) => [c.serverId!, Number(c.n)]));
   const defaultImagePolicy = (await getImageUpdateSettings()).defaultPolicy;
   // Eén keer groeperen (niet per server de hele lijst filteren: dat is kwadratisch bij honderden servers).
   const allocsBy = new Map<number, typeof allocs>();
@@ -70,6 +86,7 @@ export async function fetchServers(where: SQL | undefined, opts: { orderBy?: "na
     domains: domsBy.get(r.server.id) ?? [],
     pendingDomains: pendingBy.get(r.server.id) ?? [],
     plan: planBy.get(r.server.id) ?? null,
+    recentCrashes: crashBy.get(r.server.id) ?? 0,
   }));
 }
 
@@ -124,6 +141,7 @@ export function toSummary(b: ServerBundle, viewerId: number, status?: ServerStat
     maintenance: maintenanceOut(b.node.maintenance),
     pendingDomains: b.pendingDomains,
     plan: b.plan,
+    recentCrashes: b.recentCrashes,
     closedPorts: closedPortsOf(b.server.uuid),
   };
 }
