@@ -51,6 +51,8 @@ export class FakePtero {
   nodes: Obj[] = [];
   nests: Array<{ id: number; name: string; eggs: Obj[] }> = [];
   servers: Obj[] = [];
+  /** server-id → databases (attributes, met relationships password + host) */
+  databases = new Map<number, Obj[]>();
   /** identifier → backups (attributes) */
   backups = new Map<string, Obj[]>();
   /** backup-uuid → tar.gz */
@@ -97,6 +99,11 @@ export class FakePtero {
       const ne = /^\/api\/application\/nests\/(\d+)\/eggs$/.exec(p);
       if (ne && this.kind === "pterodactyl") return json(200, listOf("egg", (this.nests.find((n) => n.id === Number(ne[1]))?.eggs ?? []).map(eggOut), page, per));
       if (p === "/api/application/eggs" && this.kind === "pelican") return json(200, listOf("egg", this.nests.flatMap((n) => n.eggs).map(eggOut), page, per));
+      const dbm = /^\/api\/application\/servers\/(\d+)\/databases$/.exec(p);
+      if (dbm) {
+        const items = (this.databases.get(Number(dbm[1])) ?? []).map((d) => ({ ...d, relationships: Object.fromEntries(Object.entries((d.relationships ?? {}) as Obj).filter(([k]) => include.includes(k))) }));
+        return json(200, listOf("server_database", items, page, per));
+      }
       if (p === "/api/application/servers") {
         const items = this.servers.map((s) => {
           const rel = s.relationships as Obj;

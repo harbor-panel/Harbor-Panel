@@ -15,6 +15,8 @@
  * - `GET /api/application/servers?include=allocations,variables` → {id, uuid, identifier, name, user, node, egg,
  *   suspended (of status "suspended"), allocation, limits{memory, swap, disk, cpu}, container{startup_command, image,
  *   environment}, relationships{allocations{data[{id, ip, port}]}, variables{data[{env_variable, server_value, default_value}]}}};
+ * - `GET /api/application/servers/{id}/databases?include=password,host` → {database, username, remote,
+ *   relationships{password{attributes{password}}, host{attributes{host, port}}}} (de server-databases);
  * - Client API: `GET /api/client/servers/{identifier}/backups` en `.../backups/{uuid}/download` → {attributes: {url}}.
  */
 import { TRPCError } from "@trpc/server";
@@ -57,6 +59,17 @@ export interface SrcServer {
   allocations: Array<{ ip: string; port: number; primary: boolean }>;
   variables: Record<string, string>;
   image: string | null;
+}
+
+/** Database van een server in de bron (Application API, met wachtwoord en host). */
+export interface SrcDatabase {
+  name: string;
+  username: string;
+  password: string;
+  host: string;
+  port: number;
+  /** Vanaf welke adressen de gebruiker mag inloggen (`%` = overal). */
+  remote: string;
 }
 
 export interface Snapshot {
@@ -193,6 +206,22 @@ export class SourceClient {
     if (!users.length) warnings.push("The source returned no users.");
     for (const s of servers) if (!eggs.some((e) => e.id === s.eggId)) warnings.push(`Server ${s.name}: egg ${s.eggId} not found in the source.`);
     return { users, nodes, eggs, servers, warnings };
+  }
+
+  /** Databases van een server; [] als de bron ze niet kent (404). */
+  async databases(serverId: number): Promise<SrcDatabase[]> {
+    let items: unknown[];
+    try {
+      items = await this.list(`/api/application/servers/${serverId}/databases?include=password,host`);
+    } catch (e) {
+      if (e instanceof SourceNotFound) return [];
+      throw e;
+    }
+    return items.map(attrs).map((a) => {
+      const rel = obj(a.relationships);
+      const host = attrs(rel.host);
+      return { name: str(a.database), username: str(a.username), password: str(attrs(rel.password).password), host: str(host.host), port: num(host.port, 3306), remote: str(a.remote, "%") };
+    });
   }
 
   // ---------- Client API (backups) ----------

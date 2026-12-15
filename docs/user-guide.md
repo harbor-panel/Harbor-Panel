@@ -260,12 +260,16 @@ More: [websites.md](websites.md).
 On the **Databases** tab you create MariaDB databases. Each database gets its own user with rights on that
 database only. The tab shows host, port, database name, user and a password you can reveal, copy or reset.
 
-- From inside the website the host is `panel-mariadb`, port `3306`. Databases are not reachable from the internet.
+- From inside the website or game server the host is `panel-mariadb`, port `3306`. Databases are not reachable from the internet.
 - An admin decides which database hosts your server may use. With more than one you pick the host when you create a database; the
   default is the MariaDB of your server's own node.
 - **Move** copies a database to another linked host (for example from the MariaDB of the node to an external host). Name, user and
   password stay the same; only the host changes, so update the host in your app or plugin afterwards. The server is stopped while
   copying and starts again if it was running. The old copy is removed once the new one is in place; if copying fails, nothing changes.
+- **Share in network** (Minecraft networks only): the proxy and every backend of the same network then see this database on their
+  own Databases tab, marked *shared by <server>*, with the same host, user and password. Handy for one LuckPerms or economy
+  database for the whole network. Only servers of the same owner that can reach the host see it; only the server that owns the
+  database can reset, move, delete or stop sharing it.
 - **Open in phpMyAdmin** (or **phpMyAdmin** in the sidebar, which embeds it in the panel) signs you in to phpMyAdmin
   (`https://panel.example.com/phpmyadmin/`) with a temporary account that sees only your databases. You never type a database password there.
 - Databases on other nodes work too (the panel connects through that node's daemon). Databases on an external database host an admin

@@ -504,7 +504,11 @@ running; switch them off yourself when you are done.
      on the FQDN and SFTP port of the source node (override the host and port if needed) and reads all files. API keys do not work
      for Wings SFTP.
    Without either, servers are created empty and the template's install script runs.
-   The keys and the SFTP password are stored encrypted (AES-GCM with `PANEL_ENCRYPTION_KEY`) only while the import exists: they are
+   - optionally a **database login** on the source MariaDB (host, port, user, password; for example `root` or an account with
+     `SELECT`, `SHOW VIEW`, `TRIGGER` and `EVENT` on all databases). Server databases always come along when the source lists them
+     (`/api/application/servers/<id>/databases`); without this login the panel uses each database's own user and password, which
+     in Pterodactyl/Pelican often may only log in from the source node (*Connections from* is not `%`): the dry run warns about that.
+   The keys, the SFTP password and the database password are stored encrypted (AES-GCM with `PANEL_ENCRYPTION_KEY`) only while the import exists: they are
    wiped as soon as every server is imported, or when you press **Disconnect**.
 2. **Eggs → templates.** Every egg gets a suggestion based on its name, docker image, start command and variables; a suggestion of
    50% or more is selected automatically. Pick another template or skip the egg (its servers are then not imported). **Convert** turns
@@ -523,13 +527,15 @@ running; switch them off yourself when you are done.
    file method, dropped variables, warnings, or why it would be skipped. It creates and changes nothing (it does read the list of
    backups on the source).
 6. **Start import.** First the accounts, then one server at a time: create it on the target node (without install when files come
-   along), copy the files (backup → unpacked into the server; or SFTP → streamed), done. Progress and copied bytes are shown per
+   along), copy the files (backup → unpacked into the server; or SFTP → streamed), copy the databases, done. Each database is created
+   on the default database host of the target server with the same name, user and password when they are valid and free (otherwise
+   new ones, listed in the dry run), and the daemon copies it with `mariadb-dump` in a short-lived container. Update the host in the
+   server's config to `panel-mariadb` afterwards. Progress and copied bytes are shown per
    server. A server that fails is removed again and marked *Failed* with the reason; fix the cause and press **Resume**: only failed
    and remaining servers run again, imported servers are never imported twice. **Stop after this server** pauses the import. Imported
    servers are not started.
 
-One import exists at a time. Imported servers are normal servers: databases, subusers, schedules and backups of the source are not
-imported.
+One import exists at a time. Imported servers are normal servers: subusers, schedules and backups of the source are not imported.
 
 ## Settings
 
@@ -652,8 +658,8 @@ docker exec panel-mariadb sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump
 ## Network isolation
 
 Every server gets its own Docker network (`panel-site-<uuid>`, label `panel.role=site`), also game servers; nothing uses the shared default
-`bridge`. Sites never see each other. A website with a database is not put on a shared network: the daemon connects MariaDB to that site's
-own network. A Velocity proxy and its backends share one extra network (`panel-net-<proxy-uuid>`, `panel.role=proxy-net`).
+`bridge`. Sites never see each other. Nothing with a database is put on a shared network: the daemon connects the node's MariaDB to the
+server's own network (websites and game servers alike). A Velocity proxy and its backends share one extra network (`panel-net-<proxy-uuid>`, `panel.role=proxy-net`).
 
 The subnets come from `DOCKER_NETWORK_POOL` in `panel.env`:
 

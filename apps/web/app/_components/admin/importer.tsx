@@ -43,6 +43,10 @@ function ConnectForm() {
   const [sftpPass, setSftpPass] = useState("");
   const [sftpHost, setSftpHost] = useState("");
   const [sftpPort, setSftpPort] = useState("");
+  const [dbHost, setDbHost] = useState("");
+  const [dbPort, setDbPort] = useState("");
+  const [dbUser, setDbUser] = useState("");
+  const [dbPass, setDbPass] = useState("");
   const connect = trpc.admin.importer.connect.useMutation({ onSuccess: (d) => utils.admin.importer.get.setData(undefined, d) });
   const urlOk = /^https?:\/\/\S+$/.test(url.trim());
   return (
@@ -65,6 +69,7 @@ function ConnectForm() {
               apiKey: apiKey.trim(),
               clientApiKey: clientKey.trim() || null,
               sftp: sftpUser.trim() && sftpPass ? { username: sftpUser.trim(), password: sftpPass, host: sftpHost.trim() || null, port: sftpPort ? Number(sftpPort) : null } : null,
+              database: dbHost.trim() && dbUser.trim() && dbPass ? { host: dbHost.trim(), port: dbPort ? Number(dbPort) : 3306, username: dbUser.trim(), password: dbPass } : null,
             });
           }}
         >
@@ -113,6 +118,28 @@ function ConnectForm() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">{t.sftpHint}</p>
+          </fieldset>
+          <fieldset className="space-y-3 rounded-lg border border-border p-3" data-testid="import-db-login">
+            <legend className="px-1 text-sm font-medium">{t.dbTitle}</legend>
+            <p className="text-xs text-muted-foreground">{t.dbText}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="imp-db-host">{t.dbHost}</Label>
+                <Input id="imp-db-host" placeholder="db.example.com" value={dbHost} onChange={(e) => setDbHost(e.target.value)} autoComplete="off" />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="imp-db-port">{t.dbPort}</Label>
+                <Input id="imp-db-port" inputMode="numeric" placeholder="3306" value={dbPort} onChange={(e) => setDbPort(e.target.value.replace(/\D/g, ""))} />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="imp-db-user">{t.dbUser}</Label>
+                <Input id="imp-db-user" value={dbUser} onChange={(e) => setDbUser(e.target.value)} autoComplete="off" />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="imp-db-pass">{t.dbPass}</Label>
+                <Input id="imp-db-pass" type="password" value={dbPass} onChange={(e) => setDbPass(e.target.value)} autoComplete="off" />
+              </div>
+            </div>
           </fieldset>
           <Alert variant="info">
             <div>
@@ -170,7 +197,7 @@ function ImportSessionView({ s }: { s: ImportSession }) {
             ))}
           </dl>
           <p className="text-xs text-muted-foreground">
-            {[s.hasClientKey ? t.withBackups : null, s.sftpUsername ? t.withSftp(s.sftpUsername) : null].filter(Boolean).join(" · ") || t.noFiles}
+            {[s.hasClientKey ? t.withBackups : null, s.sftpUsername ? t.withSftp(s.sftpUsername) : null, s.databaseLogin ? t.withDb(s.databaseLogin) : null].filter(Boolean).join(" · ") || t.noFiles}
           </p>
           {s.warnings.length > 0 && (
             <Alert variant="warning">

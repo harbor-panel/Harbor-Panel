@@ -25,7 +25,10 @@ import { buildServerSpec, validateVariables } from "../spec";
 import { assignAllocations, checkAllocations } from "../routers/admin";
 import { backupTar, sftpTar } from "./files";
 import { AUTO_SCORE, eggToTemplateYaml, mapVariables, suggestTemplate, type TemplateLite } from "./mapping";
-import { SourceClient, type SourceKind, type Snapshot, type SrcServer } from "./source";
+import { SourceClient, type SourceKind, type Snapshot, type SrcDatabase, type SrcServer } from "./source";
+import { createDatabase, dropDatabase } from "../lib/mariadb";
+import { defaultHost } from "../routers/databases";
+import { randomToken } from "../lib/crypto";
 import { reportError } from "../observability/errors";
 
 type SessionRow = typeof schema.importSessions.$inferSelect;
@@ -129,6 +132,7 @@ async function sessionOut(r: SessionRow): Promise<ImportSessionOut> {
     connected: !!r.apiKeyEnc,
     hasClientKey: !!r.clientKeyEnc,
     sftpUsername: r.sftp?.username ?? null,
+    databaseLogin: r.dbLogin ? `${r.dbLogin.username}@${r.dbLogin.host}:${r.dbLogin.port}` : null,
     state: r.state as ImportSessionOut["state"],
     fetchedAt: r.fetchedAt,
     defaultNodeId: m.defaultNodeId,
@@ -202,6 +206,8 @@ interface ServerPlan {
   dropped: string[];
   warnings: string[];
   limits: { cpuPct: number; ramMb: number; swapMb: number; diskMb: number };
+  /** Databases van de server in de bron (gelezen bij een dry run / import); ze gaan naar de standaardhost van de nieuwe server. */
+  databases: SrcDatabase[];
 }
 
 interface PlanCtx {
@@ -215,6 +221,8 @@ interface PlanCtx {
   byDiscord: Map<string, number>;
   client: SourceClient | null;
   sftp: boolean;
+  /** Login op de databaseserver van de bron (ontsleuteld), of null: dan de gegevens per database uit de API. */
+  dbLogin: { host: string; port: number; username: string; password: string } | null;
   /** Standaardlimieten per type: RAM voor bronservers met onbeperkt RAM. */
   defaults: DefaultLimitsByType;
 }
@@ -241,13 +249,14 @@ async function planCtx(r: SessionRow, withClient: boolean): Promise<PlanCtx> {
     byDiscord: new Map(accounts.filter((a) => a.discordId).map((a) => [a.discordId!, a.id])),
     client: withClient && r.apiKeyEnc ? clientOf(r) : null,
     sftp: !!r.sftp,
+    dbLogin: r.dbLogin ? { host: r.dbLogin.host, port: r.dbLogin.port, username: r.dbLogin.username, password: decrypt(r.dbLogin.passwordEnc) } : null,
     defaults,
   };
 }
 
 async function planServer(pc: PlanCtx, src: SrcServer, probe: boolean): Promise<ServerPlan> {
   const warnings: string[] = [];
-  const p: ServerPlan = { src, blocked: null, owner: null, template: null, node: null, allocations: [], method: "none", backup: null, values: {}, dropped: [], warnings, limits: { cpuPct: Math.max(0, src.limits.cpu), ramMb: src.limits.memory > 0 ? Math.max(64, src.limits.memory) : pc.defaults.game.ramMb, swapMb: Math.max(-1, src.limits.swap), diskMb: Math.max(0, src.limits.disk) } };
+  const p: ServerPlan = { databases: [], src, blocked: null, owner: null, template: null, node: null, allocations: [], method: "none", backup: null, values: {}, dropped: [], warnings, limits: { cpuPct: Math.max(0, src.limits.cpu), ramMb: src.limits.memory > 0 ? Math.max(64, src.limits.memory) : pc.defaults.game.ramMb, swapMb: Math.max(-1, src.limits.swap), diskMb: Math.max(0, src.limits.disk) } };
   const sm = pc.m.servers[src.id];
   if (sm && !sm.include) return { ...p, blocked: "excluded" };
   // Eigenaar
@@ -329,6 +338,29 @@ async function planServer(pc: PlanCtx, src: SrcServer, probe: boolean): Promise<
   if (p.method === "none" && pc.sftp) p.method = "sftp";
   if (p.method === "none") warnings.push("no files are copied (no backup and no SFTP login): the template install runs instead");
   if (src.suspended) warnings.push("suspended in the source: imported as a normal server");
+  // Databases
+  if (pc.client && probe && p.node) {
+    try {
+      p.databases = await pc.client.databases(src.id);
+    } catch (e) {
+      warnings.push(`databases not readable (give the API key read access to databases): ${(e as Error).message}`);
+    }
+    if (p.databases.length) {
+      const target = await defaultHost(p.node.id).catch(() => null);
+      if (!target) {
+        warnings.push(`${p.databases.length} database(s) not copied: node ${p.node.name} has no database host`);
+        p.databases = [];
+      } else {
+        warnings.push(`database(s) copied to ${target.name}: ${p.databases.map((d) => d.name).join(", ")} (same name, user and password; only the host changes)`);
+        if (!pc.dbLogin) {
+          const limited = p.databases.filter((d) => d.remote !== "%");
+          if (limited.length) warnings.push(`database user(s) ${limited.map((d) => d.username).join(", ")} may only log in from ${[...new Set(limited.map((d) => d.remote))].join(", ")}: add a database login of the source`);
+          const local = p.databases.filter((d) => /^(127\.|localhost$|::1$)/.test(d.host));
+          if (local.length) warnings.push(`database host ${local[0]!.host} is local to the source: add a database login with an address the nodes can reach`);
+        }
+      }
+    }
+  }
   return p;
 }
 
@@ -392,7 +424,7 @@ async function runImport(id: number): Promise<void> {
   // Klaar zonder fouten: sleutels wissen (alleen tijdens de import bewaard). Met fouten: blijven voor hervatten.
   await db
     .update(schema.importSessions)
-    .set(allOk ? { state: "done", apiKeyEnc: null, clientKeyEnc: null, sftp: null } : { state: "ready" })
+    .set(allOk ? { state: "done", apiKeyEnc: null, clientKeyEnc: null, sftp: null, dbLogin: null } : { state: "ready" })
     .where(eq(schema.importSessions.id, id));
 }
 
@@ -411,6 +443,8 @@ async function importOne(r: SessionRow, item: ItemRow): Promise<void> {
   const uuid = randomUUID();
   let serverId: number | null = null;
   let created = false;
+  /** Aangemaakte doeldatabases: bij een fout weer weg (de rijen gaan mee met de server). */
+  const madeDbs: Array<{ host: Awaited<ReturnType<typeof defaultHost>>; name: string; username: string }> = [];
   try {
     assertNotInMaintenance(node);
     const ownerId = await ensureOwner(p.owner!, r.createdBy);
@@ -460,10 +494,22 @@ async function importOne(r: SessionRow, item: ItemRow): Promise<void> {
       }
       await setItem(r.id, item.sourceServerId, { bytes });
     }
+    if (p.databases.length) {
+      await setItem(r.id, item.sourceServerId, { status: "copying" });
+      const target = await defaultHost(node.id);
+      for (const sd of p.databases) {
+        try {
+          await copyDatabase(pc, sd, { uuid, serverId, node, target, madeDbs });
+        } catch (e) {
+          throw new Error(`database ${sd.name}: ${(e as Error).message}`);
+        }
+      }
+    }
     await setItem(r.id, item.sourceServerId, { status: "done", finishedAt: new Date() });
     await logActivity({ action: "admin.import.server", userId: r.createdBy, serverId, metadata: { serverUuid: uuid, source: r.kind, sourceId: src.id, sourceUuid: src.uuid, method: p.method, template: t.slug, nodeId: node.id, dropped: p.dropped } });
   } catch (e) {
     // Opruimen zodat hervatten schoon opnieuw begint; de bron is niet aangeraakt.
+    for (const m of madeDbs) await dropDatabase(m.host, m.name, m.username).catch(() => undefined);
     if (created) await daemonFor(node).deleteServer(uuid).catch(() => undefined);
     if (serverId !== null) {
       await db.transaction(async (tx) => {
@@ -474,6 +520,39 @@ async function importOne(r: SessionRow, item: ItemRow): Promise<void> {
     await setItem(r.id, item.sourceServerId, { status: "failed", error: ((e as Error).message ?? String(e)).slice(0, 1000), serverId: null, newUuid: null, finishedAt: new Date() });
     await reportError({ source: "import", kind: `${r.kind}_server`, message: (e as Error).message ?? String(e), link: "/admin/import" });
   }
+}
+
+const DB_NAME = /^[A-Za-z0-9_]{1,64}$/;
+const DB_USER = /^[A-Za-z0-9_]{1,32}$/;
+/** Zoals de daemon (dbadmin.ValidPassword): 8–128 printbare ASCII-tekens zonder ' en \. */
+const dbPasswordOk = (p: string) => p.length >= 8 && p.length <= 128 && /^[\x20-\x7e]+$/.test(p) && !/['\\]/.test(p);
+
+/**
+ * Eén database van de bron naar de standaardhost van de nieuwe server: dezelfde naam, gebruiker en wachtwoord als dat kan
+ * (dan hoeft in de configuratie alleen de host te veranderen), daarna kopieert de daemon de inhoud (mariadb-dump in een
+ * tijdelijke container op het netwerk van de server). De bron wordt alleen gelezen.
+ */
+async function copyDatabase(
+  pc: PlanCtx,
+  sd: SrcDatabase,
+  o: { uuid: string; serverId: number; node: NodeRow; target: Awaited<ReturnType<typeof defaultHost>>; madeDbs: Array<{ host: Awaited<ReturnType<typeof defaultHost>>; name: string; username: string }> },
+): Promise<void> {
+  if (!DB_NAME.test(sd.name)) throw new Error("invalid database name in the source");
+  const db = getDb();
+  const short = o.uuid.slice(0, 8);
+  const taken = async (col: "name" | "username", v: string) =>
+    (await db.select({ id: schema.databases.id }).from(schema.databases).where(and(eq(schema.databases.hostId, o.target.id), eq(col === "name" ? schema.databases.name : schema.databases.username, v)))).length > 0;
+  let name = sd.name;
+  if (await taken("name", name)) name = `s${short}_${sd.name.replace(/^s\d+_/, "")}`.slice(0, 64);
+  let username = DB_USER.test(sd.username) ? sd.username : `u${short}_${randomToken(6).replace(/[^A-Za-z0-9]/g, "x").slice(0, 7)}`;
+  if (await taken("username", username)) username = `u${short}_${randomToken(6).replace(/[^A-Za-z0-9]/g, "x").slice(0, 7)}`;
+  const password = dbPasswordOk(sd.password) ? sd.password : randomToken(18);
+  await createDatabase(o.target, name, username, password);
+  o.madeDbs.push({ host: o.target, name, username });
+  await db.insert(schema.databases).values({ serverId: o.serverId, hostId: o.target.id, name, username, passwordEnc: encrypt(password) });
+  const l = pc.dbLogin;
+  const from = l ? { name: sd.name, host: l.host, port: l.port, username: l.username, password: l.password } : { name: sd.name, host: sd.host, port: sd.port, username: sd.username, password: sd.password };
+  await call(() => daemonFor(o.node).moveDatabase(o.uuid, { from, to: { name, host: o.target.host, port: o.target.port, username, password } }));
 }
 
 // ---------- procedures ----------
@@ -514,6 +593,7 @@ export const importer: A = {
           apiKeyEnc: encrypt(input.apiKey),
           clientKeyEnc: input.clientApiKey ? encrypt(input.clientApiKey) : null,
           sftp: input.sftp ? { username: input.sftp.username, passwordEnc: encrypt(input.sftp.password), host: input.sftp.host, port: input.sftp.port } : null,
+          dbLogin: input.database ? { host: input.database.host, port: input.database.port, username: input.database.username, passwordEnc: encrypt(input.database.password) } : null,
           snapshot: snap,
           mapping,
           createdBy: uid(ctx),

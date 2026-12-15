@@ -6,6 +6,19 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- **Import server databases** from Pterodactyl/Pelican: the importer copies each server's MariaDB databases to the target server's
+  database host (same name, user and password when possible) through the daemon. Optional database login of the source in the
+  connect step, for when the database users may only log in from the source node.
+- **Share a database in a Minecraft network** (Databases › **Share in network**): the proxy and all backends of the same network see
+  it with the same login. Only the owning server can change it.
+
+### Fixed
+
+- Game servers can reach the node's MariaDB (`panel-mariadb:3306`): the daemon now connects it to every server's own network, not
+  only to websites.
+
 ## [0.15.7] - 2026-12-15
 
 ### Added

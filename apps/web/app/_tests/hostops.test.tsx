@@ -82,9 +82,12 @@ describe("import-wizard", () => {
     fireEvent.change(within(form).getByLabelText("Application API key"), { target: { value: "ptla_abcdefghijkl" } });
     fireEvent.change(within(form).getByLabelText("SFTP user (panel username)"), { target: { value: "sanne" } });
     fireEvent.change(within(form).getByLabelText("SFTP password"), { target: { value: "geheim" } });
+    fireEvent.change(within(form).getByLabelText("Database host"), { target: { value: "db.ptero.test" } });
+    fireEvent.change(within(form).getByLabelText("User"), { target: { value: "root" } });
+    fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "rootpw" } });
     fireEvent.click(submit);
     await screen.findByTestId("import-session");
-    expect(input(bodies, "admin.importer.connect")[0]).toMatchObject({ kind: "pterodactyl", url: "https://ptero.panel.test", apiKey: "ptla_abcdefghijkl", clientApiKey: null, sftp: { username: "sanne", password: "geheim", host: null, port: null } });
+    expect(input(bodies, "admin.importer.connect")[0]).toMatchObject({ kind: "pterodactyl", url: "https://ptero.panel.test", apiKey: "ptla_abcdefghijkl", clientApiKey: null, sftp: { username: "sanne", password: "geheim", host: null, port: null }, database: { host: "db.ptero.test", port: 3306, username: "root", password: "rootpw" } });
 
     // eggs: TS3 aan een template koppelen
     const eggs = await screen.findAllByTestId("import-egg");
