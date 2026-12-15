@@ -2108,6 +2108,8 @@ export const nl: Dict = {
     portsRestarting: "De server herstart.",
     portsMakePrimary: (port: number) => `Poort ${port} primair maken`,
     portsProtocolOf: (port: number) => `Protocol van poort ${port}`,
+    portsLabel: "Label",
+    portsLabelOf: (port: number) => `Label van poort ${port}`,
     portsRemove: (port: number) => `Poort ${port} van deze server halen`,
     portsRemoveConfirm: (port: number) => `Poort ${port} weghalen?`,
     portsRemoveGo: "Weghalen",

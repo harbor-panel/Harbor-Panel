@@ -1364,6 +1364,15 @@ export function createMock(): Implementation {
           x.allocations = [...x.allocations, a];
           return a;
         },
+        setPortLabel: ({ input }) => {
+          const x = srv(input.uuid);
+          const a = x.allocations.find((y) => y.id === input.allocationId) ?? notFound("allocation");
+          const label = input.label?.trim() || null;
+          x.allocations = x.allocations.map((y) => (y.id === a.id ? { ...y, label } : y));
+          const g = db.allocations.find((y) => y.id === a.id);
+          if (g) g.label = label;
+          return ok;
+        },
         setPortProtocol: ({ input }) => {
           const x = srv(input.uuid);
           const a = x.allocations.find((y) => y.id === input.allocationId) ?? notFound("allocation");

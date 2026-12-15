@@ -418,7 +418,7 @@ export const admin = {
         .leftJoin(schema.servers, eq(schema.servers.id, schema.allocations.serverId))
         .where(eq(schema.allocations.nodeId, input.nodeId))
         .orderBy(asc(schema.allocations.ip), asc(schema.allocations.port));
-      return rows.map(({ a, uuid, bedrockId }) => ({ id: a.id, nodeId: a.nodeId, ip: a.ip, port: a.port, serverUuid: uuid, primary: a.isPrimary, role: uuid && bedrockId === a.id ? ("bedrock" as const) : ("game" as const), protocol: a.protocol, label: null }));
+      return rows.map(({ a, uuid, bedrockId }) => ({ id: a.id, nodeId: a.nodeId, ip: a.ip, port: a.port, serverUuid: uuid, primary: a.isPrimary, role: uuid && bedrockId === a.id ? ("bedrock" as const) : ("game" as const), protocol: a.protocol, label: a.label }));
     },
     create: async ({ input, ctx }) => {
       assertHostNode(await nodeById(input.nodeId));
@@ -582,7 +582,7 @@ export const admin = {
         return allocs.find((a) => a.id === id)!;
       });
       await logActivity({ action: "admin.server.allocations", userId: uid(ctx), serverId: b.server.id, metadata: { from: current, to: [...current, added.id], port: added.port }, ip: ctx.ip, ctx });
-      return { id: added.id, nodeId: added.nodeId, ip: added.ip, port: added.port, serverUuid: b.server.uuid, primary: current.length === 0, role: "game" as const, protocol: added.protocol, label: null };
+      return { id: added.id, nodeId: added.nodeId, ip: added.ip, port: added.port, serverUuid: b.server.uuid, primary: current.length === 0, role: "game" as const, protocol: added.protocol, label: added.label };
     },
 
     setPortProtocol: async ({ input, ctx }) => {
@@ -598,7 +598,17 @@ export const admin = {
         return allocs.find((x) => x.id === a.id)!;
       });
       await logActivity({ action: "admin.server.port_protocol", userId: uid(ctx), serverId: b.server.id, metadata: { port: a.port, from: a.protocol, to: input.protocol }, ip: ctx.ip, ctx });
-      return { id: updated.id, nodeId: updated.nodeId, ip: updated.ip, port: updated.port, serverUuid: b.server.uuid, primary: a.isPrimary, role: "game" as const, protocol: updated.protocol, label: null };
+      return { id: updated.id, nodeId: updated.nodeId, ip: updated.ip, port: updated.port, serverUuid: b.server.uuid, primary: a.isPrimary, role: "game" as const, protocol: updated.protocol, label: updated.label };
+    },
+
+    setPortLabel: async ({ input, ctx }) => {
+      const b = await mustServer(input.uuid);
+      const a = b.allocations.find((x) => x.id === input.allocationId);
+      if (!a) throw new TRPCError({ code: "NOT_FOUND", message: "ALLOCATION_NOT_FOUND" });
+      const label = input.label?.trim() || null;
+      await getDb().update(schema.allocations).set({ label }).where(eq(schema.allocations.id, a.id));
+      await logActivity({ action: "admin.server.port_label", userId: uid(ctx), serverId: b.server.id, metadata: { port: a.port, from: a.label, to: label }, ip: ctx.ip, ctx });
+      return ok;
     },
 
     delete: async ({ input, ctx }) => {

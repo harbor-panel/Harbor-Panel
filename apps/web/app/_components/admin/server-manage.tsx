@@ -15,6 +15,7 @@ import { Button } from "@/app/_components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app/_components/ui/card";
 import { Checkbox } from "@/app/_components/ui/checkbox";
 import { Input } from "@/app/_components/ui/input";
+import { errorText } from "@/app/_lib/errors";
 import { SizeInput } from "@/app/_components/ui/size-input";
 import { Select } from "@/app/_components/ui/select";
 import { Label } from "@/app/_components/ui/label";
@@ -180,6 +181,33 @@ export function OwnerCard({ server }: { server: ServerDetail }) {
 }
 
 /** Poorten van een game-server: toevoegen (vrij of nieuw), primair maken en weghalen; elke actie werkt meteen. */
+/** Eigen label van een poort (bv. "Voice"); opslaan bij Enter of als het veld de focus verliest. */
+function PortLabelInput({ uuid, port, disabled, onSaved }: { uuid: string; port: ServerDetail["allocations"][number]; disabled: boolean; onSaved: () => void }) {
+  const a = useT().adminServer;
+  const [value, setValue] = useState(port.label ?? "");
+  const m = trpc.admin.servers.setPortLabel.useMutation({ onSuccess: onSaved });
+  const commit = () => {
+    const v = value.trim();
+    if (v !== (port.label ?? "") && v.length <= 40) m.mutate({ uuid, allocationId: port.id, label: v || null });
+  };
+  return (
+    <Input
+      className="h-8 w-32 text-xs md:h-8"
+      value={value}
+      maxLength={40}
+      placeholder={a.portsLabel}
+      aria-label={a.portsLabelOf(port.port)}
+      disabled={disabled || m.isPending}
+      aria-invalid={m.isError || undefined}
+      title={m.error ? errorText(m.error) : undefined}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commit())}
+      data-testid="port-label"
+    />
+  );
+}
+
 export function PortsCard({ server }: { server: ServerDetail }) {
   const t = useT();
   const a = t.adminServer;
@@ -234,7 +262,7 @@ export function PortsCard({ server }: { server: ServerDetail }) {
                       </option>
                     ))}
                   </Select>
-                  {p.label && <span className="text-xs text-muted-foreground">{p.label}</span>}
+                  <PortLabelInput key={`${p.id}-${p.label ?? ""}`} uuid={server.uuid} port={p} disabled={busy} onSaved={() => void invalidate()} />
                 </>
               )}
               {p.primary && (

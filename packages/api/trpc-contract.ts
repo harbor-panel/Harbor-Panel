@@ -1531,6 +1531,8 @@ export const contract = {
        * houden (BAD_REQUEST `BEDROCK_NEEDS_UDP`). Werkt na een herstart. Log `admin.server.port_protocol`.
        */
       setPortProtocol: mutation("admin", server.extend({ allocationId: s.Id, protocol: z.enum(["tcp", "udp", "both"]) }), s.Allocation),
+      /** Eigen label van een poort van deze server (bv. "Voice"); null of leeg = de naam uit de template. Max 40 tekens. Log `admin.server.port_label`. */
+      setPortLabel: mutation("admin", server.extend({ allocationId: s.Id, label: z.string().trim().max(40).regex(/^[^\u0000-\u001f\u007f]*$/).nullable() }), s.Ok),
       delete: mutation("admin", server, s.Ok),
       /**
        * Verplaatsen naar een andere node: stopt de server, kopieert de data (tar-stroom via het panel),

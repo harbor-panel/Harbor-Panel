@@ -150,7 +150,7 @@ export function toDetail(
     allocations: b.allocations.map((a, i) => {
       // Protocol en rol zoals de template de poort beschrijft (zelfde koppeling als in de ServerSpec).
       const m = ports.allocations.find((p) => p.ip === a.ip && p.port === a.port);
-      return { id: a.id, nodeId: a.nodeId, ip: a.ip, port: a.port, serverUuid: b.server.uuid, primary: i === 0, role: a.id === b.server.bedrockAllocationId ? "bedrock" as const : "game" as const, protocol: m?.protocol ?? a.protocol, label: m?.name ?? null };
+      return { id: a.id, nodeId: a.nodeId, ip: a.ip, port: a.port, serverUuid: b.server.uuid, primary: i === 0, role: a.id === b.server.bedrockAllocationId ? "bedrock" as const : "game" as const, protocol: m?.protocol ?? a.protocol, label: a.label ?? m?.name ?? null };
     }),
     variables: b.template.variables.map((v) => ({
       key: v.key,

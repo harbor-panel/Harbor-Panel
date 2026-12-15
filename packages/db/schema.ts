@@ -452,6 +452,8 @@ export const allocations = pgTable("allocations", {
   isPrimary: boolean("is_primary").notNull().default(false),
   /** Gepubliceerd als tcp, udp of beide (standaard; zo werkte het vóór deze kolom). Een template met `ports` gaat voor. */
   protocol: text("protocol").$type<"tcp" | "udp" | "both">().notNull().default("both"),
+  /** Eigen label van een admin (bv. "Voice", "Query"); gaat voor de naam uit de template. */
+  label: text("label"),
 }, (t) => [
   uniqueIndex("allocations_node_ip_port").on(t.nodeId, t.ip, t.port),
   index("allocations_server_idx").on(t.serverId),

@@ -275,7 +275,7 @@ export const Allocation = z.object({
   role: z.enum(["game", "bedrock"]).default("game"),
   /** Gepubliceerd protocol: tcp, udp of beide. Bij een server: zoals de template de poort beschrijft. */
   protocol: z.enum(["tcp", "udp", "both"]).default("both"),
-  /** Rol uit de template-poorten (bv. "Steam query"); null = geen. */
+  /** Label: eigen label van een admin, anders de rol uit de template-poorten (bv. "Steam query"); null = geen. */
   label: z.string().nullable().default(null),
 });
 export type Allocation = z.infer<typeof Allocation>;

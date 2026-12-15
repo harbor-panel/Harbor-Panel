@@ -2108,6 +2108,8 @@ export const en = {
     portsRestarting: "The server is restarting.",
     portsMakePrimary: (port: number) => `Make port ${port} the primary port`,
     portsProtocolOf: (port: number) => `Protocol of port ${port}`,
+    portsLabel: "Label",
+    portsLabelOf: (port: number) => `Label of port ${port}`,
     portsRemove: (port: number) => `Remove port ${port} from this server`,
     portsRemoveConfirm: (port: number) => `Remove port ${port}?`,
     portsRemoveGo: "Remove",

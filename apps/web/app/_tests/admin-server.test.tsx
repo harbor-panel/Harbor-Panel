@@ -76,6 +76,16 @@ describe("admin: server beheren", () => {
     await waitFor(() => expect(inputs(bodies, "admin.servers.setPortProtocol")).toEqual([{ uuid: GAME, allocationId: p.id, protocol: "udp" }]));
   });
 
+  it("poorten: label geven (opslaan met Enter)", async () => {
+    const server = await loadServer();
+    const { bodies } = renderWithTrpc(<PortsCard server={server} />, admin);
+    const p = server.allocations[0]!;
+    const input = screen.getByLabelText(`Label of port ${p.port}`);
+    fireEvent.change(input, { target: { value: "Voice" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(inputs(bodies, "admin.servers.setPortLabel")).toEqual([{ uuid: GAME, allocationId: p.id, label: "Voice" }]));
+  });
+
   it("poorten: nieuwe poort aanmaken; een ongeldig nummer kan niet", async () => {
     const { bodies } = renderWithTrpc(<AddPortButton server={await loadServer()} compact />, admin);
     fireEvent.click(screen.getByRole("button", { name: "Add a port to SMP" }));

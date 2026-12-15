@@ -212,6 +212,17 @@ describe("admin.servers", () => {
     expect(await proto()).toBe(p.protocol);
   });
 
+  it("setPortLabel: eigen label op een poort, zichtbaar voor de eigenaar; leeg wist", async () => {
+    const p = (await admin.api.servers.get({ uuid })).allocations[0]!;
+    await admin.api.admin.servers.setPortLabel({ uuid, allocationId: p.id, label: " Voice " });
+    expect((await admin.api.servers.get({ uuid })).allocations.find((x) => x.id === p.id)!.label).toBe("Voice");
+    expect((await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).find((x) => x.id === p.id)!.label).toBe("Voice");
+    await expect(admin.api.admin.servers.setPortLabel({ uuid, allocationId: p.id, label: "x".repeat(41) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(player.api.admin.servers.setPortLabel({ uuid, allocationId: p.id, label: "x" })).rejects.toThrow(/NOT_ADMIN/);
+    await admin.api.admin.servers.setPortLabel({ uuid, allocationId: p.id, label: "" });
+    expect((await admin.api.servers.get({ uuid })).allocations.find((x) => x.id === p.id)!.label).toBe(p.label);
+  });
+
   it("setAlias: vrije tekst die de eigenaar als adres ziet; leeg wist; alleen admins; gelogd", async () => {
     expect((await admin.api.servers.get({ uuid })).alias).toBeNull();
     await admin.api.admin.servers.setAlias({ uuid, alias: "  play.blokgenoten.test  " });
