@@ -77,7 +77,7 @@ export default function OverviewPage() {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const counts: Record<Filter, number> = { all: list.length, running: list.filter((s) => inFilter(s, "running")).length, stopped: list.filter((s) => inFilter(s, "stopped")).length };
   const shown = list.filter((s) => {
-    const hay = `${s.name} ${s.primaryAddress ?? ""} ${s.templateName} ${s.nodeName} ${displayName(s.owner)}`.toLowerCase();
+    const hay = `${s.name} ${s.alias ?? ""} ${s.primaryAddress ?? ""} ${s.templateName} ${s.nodeName} ${displayName(s.owner)}`.toLowerCase();
     return inFilter(s, filter) && words.every((w) => hay.includes(w));
   });
   const online = list.filter((s) => s.status === "online").length;

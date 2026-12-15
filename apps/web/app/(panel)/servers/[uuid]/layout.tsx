@@ -82,9 +82,11 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
                 <StatusBadge status={s.status} lastSeenAt={s.lastSeenAt} />
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                {s.primaryAddress && (
-                  <span data-tour="server-address">
-                    <CopyText value={s.primaryAddress} className="text-foreground" />
+                {(s.alias || s.primaryAddress) && (
+                  <span data-tour="server-address" className="inline-flex flex-wrap items-center gap-x-2">
+                    <CopyText value={(s.alias ?? s.primaryAddress)!} className="text-foreground" />
+                    {/* Met een alias staat het echte adres er klein naast. */}
+                    {s.alias && s.primaryAddress && <CopyText value={s.primaryAddress} className="text-xs" />}
                   </span>
                 )}
                 <span className="basis-full sm:basis-auto">

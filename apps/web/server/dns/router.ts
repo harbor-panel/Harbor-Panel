@@ -202,6 +202,24 @@ export const dnsRouter: Implementation["dns"] = {
       return ok;
     },
 
+    setOwner: async ({ input, ctx }) => {
+      await assertDnsEnabled();
+      const z = await fresh(input.id);
+      const [u] = await getDb().select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, input.ownerUserId));
+      if (!u) throw new TRPCError({ code: "NOT_FOUND", message: "USER_NOT_FOUND" });
+      if (z.ownerUserId === u.id) return detailOf(ctx, z.id);
+      await getDb().transaction(async (tx) => {
+        await tx.update(schema.dnsZones).set({ ownerUserId: u.id }).where(eq(schema.dnsZones.id, z.id));
+        // Eigenaar en lid tegelijk kan niet: het lidmaatschap van de nieuwe eigenaar vervalt.
+        await tx.delete(schema.dnsZoneMembers).where(and(eq(schema.dnsZoneMembers.zoneId, z.id), eq(schema.dnsZoneMembers.userId, u.id)));
+      });
+      // De panelrecords hangen af van de servers en domeinen van de eigenaar.
+      const [upd] = await getDb().select().from(schema.dnsZones).where(eq(schema.dnsZones.id, z.id));
+      if (upd!.verifiedAt) await withPdns(() => syncZone(upd!)).catch((e) => console.warn(`[dns] sync ${z.name}: ${(e as Error).message}`));
+      await log(ctx, z, "zone.owner", { from: z.ownerUserId, to: u.id });
+      return detailOf(ctx, z.id);
+    },
+
     update: async ({ input, ctx }) => {
       await assertDnsEnabled();
       const { z } = await requireZone(ctx, input.id, "manage");

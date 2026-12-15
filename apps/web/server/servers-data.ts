@@ -114,6 +114,7 @@ export function toSummary(b: ServerBundle, viewerId: number, status?: ServerStat
     templateSlug: b.template.slug,
     nodeName: b.node.name,
     primaryAddress: b.server.type === "web" ? (b.domains[0] ?? null) : primary ? `${primary.ip}:${primary.port}` : null,
+    alias: b.server.alias,
     limits: limitsOf(b.server),
     isOwner: b.server.ownerId === viewerId,
     owner: userPublic(b.owner),

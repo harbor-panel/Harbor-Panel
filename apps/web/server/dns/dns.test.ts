@@ -232,6 +232,18 @@ describe("zones", () => {
     expect((await admin.api.dns.zones.list()).find((z) => z.name === ZONE)?.role).toBe("admin");
   });
 
+  it("admin koppelt de zone aan een andere gebruiker en terug; alleen admin; gelogd", async () => {
+    await expect(alice.api.dns.zones.setOwner({ id: zoneId, ownerUserId: bob.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(admin.api.dns.zones.setOwner({ id: zoneId, ownerUserId: 999_999 })).rejects.toMatchObject({ code: "NOT_FOUND", message: "USER_NOT_FOUND" });
+    expect(await admin.api.dns.zones.setOwner({ id: zoneId, ownerUserId: bob.id })).toMatchObject({ ownerUserId: bob.id, ownerName: "bob" });
+    expect((await bob.api.dns.zones.list()).find((z) => z.id === zoneId)?.role).toBe("owner");
+    await expect(alice.api.dns.zones.get({ id: zoneId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await admin.api.dns.zones.setOwner({ id: zoneId, ownerUserId: alice.id });
+    expect((await alice.api.dns.zones.get({ id: zoneId })).role).toBe("owner");
+    const logs = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "dns.zone.owner"));
+    expect(logs.map((l) => (l.metadata as { to: number }).to)).toEqual([bob.id, alice.id]);
+  });
+
   it("gereserveerde namen en subzones van een ander", async () => {
     await expect(bob.api.dns.zones.create({ name: "panel.test", ownerUserId: null })).rejects.toMatchObject({ code: "FORBIDDEN", message: "DNS_ZONE_RESERVED" });
     await expect(bob.api.dns.zones.create({ name: `deel.${ZONE}`, ownerUserId: null })).rejects.toMatchObject({ code: "CONFLICT", message: "DNS_ZONE_TAKEN" });

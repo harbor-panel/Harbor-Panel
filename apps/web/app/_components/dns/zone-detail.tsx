@@ -1,7 +1,7 @@
 "use client";
 /** Eén zone op eigen DNS (pagina /dns/[id]): records, nameservers en DNSSEC, importeren/exporteren, activiteit. */
 import { ActivationBadge, ActivationInfo } from "@/app/_components/domains/activation";
-import { ArrowLeft, Download, FileUp, History, KeyRound, ListTree, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeft, Download, UserRoundCog, FileUp, History, KeyRound, ListTree, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -28,6 +28,9 @@ import { DnssecHelp } from "./dnssec-help";
 import { RecordDialog } from "./record-dialog";
 import { ShareTab } from "./share-tab";
 import { ZoneMailButton } from "@/app/_components/mail/domain-suggestions";
+import { UserPicker, type PickedUser } from "@/app/_components/admin/user-picker";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/_components/ui/dialog";
+import { useFullAdmin } from "@/app/_hooks/use-full-admin";
 
 type Tab = "records" | "setup" | "transfer" | "share" | "activity";
 
@@ -64,7 +67,12 @@ export function DnsZoneView({ id }: { id: number }) {
       <BackLink />
       <PageHeader
         title={<span className="break-all">{z.name}</span>}
-        actions={<ZoneMailButton zone={z} />}
+        actions={
+          <span className="flex flex-wrap gap-2">
+            <ZoneOwnerButton z={z} onDone={setData} />
+            <ZoneMailButton zone={z} />
+          </span>
+        }
         description={
           <span className="flex flex-wrap items-center gap-2">
             {z.status === "pending_verification" ? (
@@ -119,6 +127,60 @@ export function DnsZoneView({ id }: { id: number }) {
           </TabPanel>
         </div>
       )}
+    </>
+  );
+}
+
+/** Admin: de zone aan een (andere) gebruiker koppelen. */
+function ZoneOwnerButton({ z, onDone }: { z: DnsZoneDetail; onDone: (z: DnsZoneDetail) => void }) {
+  const t = useT().ownDns.ownerChange;
+  const c = useT().common;
+  const admin = useFullAdmin();
+  const utils = trpc.useUtils();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<PickedUser | null>(null);
+  const save = trpc.dns.zones.setOwner.useMutation({
+    onSuccess: (d) => {
+      onDone(d);
+      void utils.dns.zones.list.invalidate();
+      setOpen(false);
+    },
+  });
+  if (!admin) return null;
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => (setPick(null), save.reset(), setOpen(true))} data-testid="dns-zone-owner">
+        <UserRoundCog /> {t.button}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent closeLabel={c.close} data-testid="dns-zone-owner-dialog">
+          <DialogTitle className="text-lg font-semibold">{t.title(z.name)}</DialogTitle>
+          <DialogDescription className="mt-1 text-sm text-muted-foreground">{t.text}</DialogDescription>
+          {z.ownerName && <p className="mt-2 text-sm">{t.current(z.ownerName)}</p>}
+          <form
+            className="mt-4 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pick) save.mutate({ id: z.id, ownerUserId: pick.id });
+            }}
+          >
+            <UserPicker value={pick} onChange={setPick} label={t.label} idBase="dns-owner" />
+            {save.error && (
+              <p className="text-sm text-destructive" role="alert">
+                {errorText(save.error)}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                {c.cancel}
+              </Button>
+              <Button type="submit" disabled={!pick || pick.id === z.ownerUserId || save.isPending} data-testid="dns-zone-owner-save">
+                {save.isPending && <Spinner />} {t.save}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

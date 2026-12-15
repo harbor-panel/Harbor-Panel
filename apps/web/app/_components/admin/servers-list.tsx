@@ -331,6 +331,7 @@ export function AdminServersList() {
                       ) : (
                         <span className="text-muted-foreground">–</span>
                       )}
+                      {s.alias && <div className="max-w-56 truncate text-xs text-muted-foreground" title={s.alias} data-testid="list-alias">{s.alias}</div>}
                       {s.type === "game" && <AddPortButton server={s} compact className="align-middle" />}
                       {(s.pendingDomains?.length ?? 0) > 0 && (
                         <div className="mt-1">

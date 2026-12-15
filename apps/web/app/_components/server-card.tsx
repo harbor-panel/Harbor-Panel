@@ -123,10 +123,13 @@ export function ServerCard({ server, sparkline, showOwner = false, lazyStats = f
       )}
 
       <div className="relative flex min-h-9 items-center gap-1 rounded-lg border border-border bg-background/40 px-3 text-sm">
-        {server.primaryAddress ? (
+        {server.alias || server.primaryAddress ? (
           <>
-            <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-foreground/80">{server.primaryAddress}</code>
-            <CopyButton value={server.primaryAddress} label={t.server.copyAddress} className="relative z-10" />
+            {/* Alias van de admin als adres; het echte adres als tooltip. */}
+            <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-foreground/80" title={server.alias ? (server.primaryAddress ?? undefined) : undefined} data-testid="card-address">
+              {server.alias ?? server.primaryAddress}
+            </code>
+            <CopyButton value={(server.alias ?? server.primaryAddress)!} label={t.server.copyAddress} className="relative z-10" />
           </>
         ) : (
           <span className="flex-1 text-muted-foreground">{t.server.noAddress}</span>

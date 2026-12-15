@@ -427,6 +427,8 @@ export const servers = pgTable("servers", {
   crashAcknowledgedAt: ts("crash_acknowledged_at"),
   /** false: automatisch de database-host van de eigen node; true: alleen de hosts in server_database_hosts (mag leeg). */
   databaseHostsCustom: boolean("database_hosts_custom").notNull().default(false),
+  /** Alias van de admin (vrije tekst, bv. play.example.com) die gebruikers als adres zien. */
+  alias: text("alias"),
   domainsAllowed: boolean("domains_allowed").notNull().default(false),
   /** Webterminal/SSH-shell toegestaan (admin; globaal: setting terminal_enabled). Nieuwe servers: uit tot een admin hem aanzet. */
   terminalAllowed: boolean("terminal_allowed").notNull().default(false),

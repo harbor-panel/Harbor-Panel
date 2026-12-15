@@ -585,6 +585,22 @@ export const admin = {
       return { id: added.id, nodeId: added.nodeId, ip: added.ip, port: added.port, serverUuid: b.server.uuid, primary: current.length === 0, role: "game" as const, protocol: added.protocol, label: null };
     },
 
+    setPortProtocol: async ({ input, ctx }) => {
+      const b = await mustServer(input.uuid);
+      const a = b.allocations.find((x) => x.id === input.allocationId);
+      if (!a) throw new TRPCError({ code: "NOT_FOUND", message: "ALLOCATION_NOT_FOUND" });
+      if (a.id === b.server.bedrockAllocationId && input.protocol === "tcp") throw bad("BEDROCK_NEEDS_UDP");
+      const order = [...b.allocations].sort((x, y) => Number(y.isPrimary) - Number(x.isPrimary)).map((x) => x.id);
+      const updated = await getDb().transaction(async (tx) => {
+        await tx.update(schema.allocations).set({ protocol: input.protocol }).where(eq(schema.allocations.id, a.id));
+        // Nieuwe spec naar de daemon; faalt die, dan rolt de transactie het protocol terug.
+        const allocs = await applyAllocations(tx, b, order);
+        return allocs.find((x) => x.id === a.id)!;
+      });
+      await logActivity({ action: "admin.server.port_protocol", userId: uid(ctx), serverId: b.server.id, metadata: { port: a.port, from: a.protocol, to: input.protocol }, ip: ctx.ip, ctx });
+      return { id: updated.id, nodeId: updated.nodeId, ip: updated.ip, port: updated.port, serverUuid: b.server.uuid, primary: a.isPrimary, role: "game" as const, protocol: updated.protocol, label: null };
+    },
+
     delete: async ({ input, ctx }) => {
       const b = await mustServer(input.uuid);
       await deleteServerFully(b, (dbFailed) =>
@@ -597,6 +613,13 @@ export const admin = {
       const b = await mustServer(input.uuid);
       await getDb().update(schema.servers).set({ terminalAllowed: input.allowed }).where(eq(schema.servers.id, b.server.id));
       await logActivity({ action: "admin.server.terminal", userId: uid(ctx), serverId: b.server.id, metadata: { allowed: input.allowed }, ip: ctx.ip, ctx });
+      return ok;
+    },
+    setAlias: async ({ input, ctx }) => {
+      const b = await mustServer(input.uuid);
+      const alias = input.alias?.trim() || null;
+      await getDb().update(schema.servers).set({ alias }).where(eq(schema.servers.id, b.server.id));
+      await logActivity({ action: "admin.server.alias", userId: uid(ctx), serverId: b.server.id, metadata: { from: b.server.alias, to: alias }, ip: ctx.ip, ctx });
       return ok;
     },
     setSleepMessage: async ({ input, ctx }) => {

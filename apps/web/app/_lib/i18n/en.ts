@@ -39,6 +39,7 @@ import { sharingEn } from "./sharing-en";
 import { sizeUnitsEn } from "./size-units-en";
 
 export const en = {
+  userPicker: { placeholder: "Search by name or Discord ID", none: "No users found." },
   common: {
     lastSeen: (when: string) => `Last seen ${when}`,
     neverSeen: "Never reached yet",
@@ -1403,6 +1404,8 @@ export const en = {
       NOT_A_WEBSITE: "This only works for websites.",
       DATABASE_EXISTS: "A database with this name already exists.",
       NO_DATABASE_HOST: "No database host has been set up yet. Ask an administrator.",
+      BEDROCK_NEEDS_UDP: "The Bedrock port must keep UDP.",
+      ALLOCATION_NOT_FOUND: "That port does not belong to this server.",
       DATABASE_HOST_NOT_ALLOWED: "This database host is not linked to this server.",
       DATABASE_HOST_NOT_FOUND: "That database host does not exist (anymore).",
       DATABASE_HOST_OTHER_NODE: "A MariaDB managed by the daemon of another node cannot be reached from this server. Pick a host on this node or an external host.",
@@ -2009,6 +2012,15 @@ export const en = {
     },
   },
   adminServer: {
+    alias: {
+      title: "Alias",
+      text: "Free text that users see as the address of this server, for example a domain like play.example.com. Leave empty for the normal address. The panel does not set up DNS for it.",
+      placeholder: "play.example.com",
+      invalid: "One line, at most 100 characters.",
+      real: (a: string) => `Real address: ${a}`,
+      saved: "Alias saved.",
+      cleared: "Alias removed.",
+    },
     dbHosts: {
       title: "Database hosts",
       text: "Where this server may create databases. Existing databases stay where they are when you unlink a host.",
@@ -2095,6 +2107,7 @@ export const en = {
     portsRestart: "Restart now",
     portsRestarting: "The server is restarting.",
     portsMakePrimary: (port: number) => `Make port ${port} the primary port`,
+    portsProtocolOf: (port: number) => `Protocol of port ${port}`,
     portsRemove: (port: number) => `Remove port ${port} from this server`,
     portsRemoveConfirm: (port: number) => `Remove port ${port}?`,
     portsRemoveGo: "Remove",

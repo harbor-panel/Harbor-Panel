@@ -63,7 +63,7 @@ function useServerTour(pathname: string): { uuid: string | null; onConsole: bool
   const q = trpc.servers.get.useQuery({ uuid: uuid ?? "" }, { enabled: !!uuid, retry: false, staleTime: 10_000 });
   const server = uuid && q.data?.uuid === uuid ? q.data : undefined;
   const tabs = useServerTabs(server);
-  const ctx = server ? { type: server.type, hasAddress: !!server.primaryAddress, permissions: server.permissions, tabs: tabs.map((x) => x.key) } : undefined;
+  const ctx = server ? { type: server.type, hasAddress: !!(server.alias || server.primaryAddress), permissions: server.permissions, tabs: tabs.map((x) => x.key) } : undefined;
   return { uuid, onConsole: !!uuid && trimSlash(pathname) === `/servers/${encodeURIComponent(uuid)}`, ctx };
 }
 

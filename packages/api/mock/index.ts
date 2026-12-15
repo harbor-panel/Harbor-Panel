@@ -1322,7 +1322,7 @@ export function createMock(): Implementation {
           allocs.forEach((a, i) => Object.assign(a, { serverUuid: uuid, primary: i === 0, ...(t.ports[i] ? { protocol: t.ports[i].protocol, label: t.ports[i].name } : {}) }));
           const x = {
             uuid, shortId: uuid.slice(0, 8), name: input.name, type: t.type, status: "installing" as const, templateName: t.name, templateSlug: t.slug, nodeName: "node1",
-            primaryAddress: allocs[0] ? `${allocs[0].ip}:${allocs[0].port}` : null, limits: input.limits ?? defaultLimitsFor(db.settings.defaultLimitsByType, t.type, t.recommended), isOwner: false, owner, ownerId: owner.id,
+            primaryAddress: allocs[0] ? `${allocs[0].ip}:${allocs[0].port}` : null, alias: null, limits: input.limits ?? defaultLimitsFor(db.settings.defaultLimitsByType, t.type, t.recommended), isOwner: false, owner, ownerId: owner.id,
             permissions: [], allocations: allocs,
             variables: t.variables.map((v) => ({ ...v, value: input.variables[v.key] ?? v.default })),
             node: { id: 1, name: "node1", fqdn: "node1.test", supportsDomains: true }, sftp: { host: "node1.test", port: 2022, username: `${owner.name ?? owner.discordId}.${uuid.slice(0, 8)}` },
@@ -1364,6 +1364,15 @@ export function createMock(): Implementation {
           x.allocations = [...x.allocations, a];
           return a;
         },
+        setPortProtocol: ({ input }) => {
+          const x = srv(input.uuid);
+          const a = x.allocations.find((y) => y.id === input.allocationId) ?? notFound("allocation");
+          const next = { ...a, protocol: input.protocol };
+          x.allocations = x.allocations.map((y) => (y.id === a.id ? next : y));
+          const g = db.allocations.find((y) => y.id === a.id);
+          if (g) g.protocol = input.protocol;
+          return next;
+        },
         delete: ({ input }) => ((db.servers = db.servers.filter((x) => x.uuid !== input.uuid)), ok),
         transfer: () => ({ ok: true as const, dns: { switched: [], manual: [], notPropagated: [] }, warnings: [] }),
         transferStatus: () => null,
@@ -1375,6 +1384,7 @@ export function createMock(): Implementation {
           else db.dbHostLinks.delete(input.uuid);
           return { custom: input.custom, hostIds: db.dbHostLinks.get(input.uuid) ?? [], automaticHostId: 1 };
         },
+        setAlias: ({ input }) => ((srv(input.uuid).alias = input.alias?.trim() || null), ok),
         setTerminalAllowed: ({ input }) => (srv(input.uuid), input.allowed ? db.terminalDisabled.delete(input.uuid) : db.terminalDisabled.add(input.uuid), ok),
         setSleepMessage: ({ input }) => ((srv(input.uuid).sleep = { ...srv(input.uuid).sleep, message: input.message?.trim() || null }), ok),
         setSuspended: ({ input }) => {

@@ -38,6 +38,7 @@ import { sizeUnitsNl } from "./size-units-nl";
 import { webmailNl } from "./webmail-nl";
 
 export const nl: Dict = {
+  userPicker: { placeholder: "Zoek op naam of Discord-ID", none: "Geen gebruikers gevonden." },
   common: {
     lastSeen: (when: string) => `Laatst gezien ${when}`,
     neverSeen: "Nog nooit bereikt",
@@ -1403,6 +1404,8 @@ export const nl: Dict = {
       NOT_A_WEBSITE: "Dit kan alleen bij websites.",
       DATABASE_EXISTS: "Er bestaat al een database met deze naam.",
       NO_DATABASE_HOST: "Er is nog geen databaseserver ingesteld. Vraag een beheerder.",
+      BEDROCK_NEEDS_UDP: "De Bedrock-poort moet UDP houden.",
+      ALLOCATION_NOT_FOUND: "Die poort hoort niet bij deze server.",
       DATABASE_HOST_NOT_ALLOWED: "Deze databaseserver is niet aan deze server gekoppeld.",
       DATABASE_HOST_NOT_FOUND: "Die databaseserver bestaat niet (meer).",
       DATABASE_HOST_OTHER_NODE: "Een MariaDB die de daemon van een andere node beheert, is vanaf deze server niet bereikbaar. Kies een host op deze node of een externe host.",
@@ -2009,6 +2012,15 @@ export const nl: Dict = {
     },
   },
   adminServer: {
+    alias: {
+      title: "Alias",
+      text: "Vrije tekst die gebruikers als adres van deze server zien, bijvoorbeeld een domein als play.voorbeeld.nl. Leeg = het gewone adres. Het panel regelt hiervoor geen DNS.",
+      placeholder: "play.voorbeeld.nl",
+      invalid: "Eén regel, maximaal 100 tekens.",
+      real: (a: string) => `Echt adres: ${a}`,
+      saved: "Alias opgeslagen.",
+      cleared: "Alias verwijderd.",
+    },
     dbHosts: {
       title: "Databasehosts",
       text: "Waar deze server databases mag maken. Bestaande databases blijven staan als je een host ontkoppelt.",
@@ -2095,6 +2107,7 @@ export const nl: Dict = {
     portsRestart: "Nu herstarten",
     portsRestarting: "De server herstart.",
     portsMakePrimary: (port: number) => `Poort ${port} primair maken`,
+    portsProtocolOf: (port: number) => `Protocol van poort ${port}`,
     portsRemove: (port: number) => `Poort ${port} van deze server halen`,
     portsRemoveConfirm: (port: number) => `Poort ${port} weghalen?`,
     portsRemoveGo: "Weghalen",

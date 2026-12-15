@@ -13,7 +13,7 @@ export const PHASE1 = [
   "servers.rename", "servers.updateVariables", "servers.reinstall", "servers.activity", "servers.updateSleep",
   "servers.updateImagePolicy", "servers.updateImageNow", "admin.imageUpdates.list", "admin.imageUpdates.checkNow",
   "admin.dashboard",
-  "admin.servers.list", "admin.servers.create", "admin.servers.updateLimits", "admin.servers.updateOwner", "admin.servers.updateAllocations", "admin.servers.addPort", "admin.servers.delete", "admin.servers.transfer", "admin.servers.transferStatus",
+  "admin.servers.list", "admin.servers.create", "admin.servers.updateLimits", "admin.servers.updateOwner", "admin.servers.updateAllocations", "admin.servers.addPort", "admin.servers.setAlias", "admin.servers.setPortProtocol", "admin.servers.delete", "admin.servers.transfer", "admin.servers.transferStatus",
   "admin.nodes.list", "admin.nodes.get",
   "admin.allocations.list", "admin.allocations.create", "admin.allocations.delete",
   "admin.users.list", "admin.users.get", "admin.users.create", "admin.users.setBlocked", "admin.users.resetTotp",
@@ -209,7 +209,7 @@ export const OBSERVABILITY = [
 
 /** Eigen DNS (primaire): zones, records en de DNS-server (dns/router.ts). */
 export const OWN_DNS = [
-  "dns.status", "dns.zones.list", "dns.zones.create", "dns.zones.get", "dns.zones.verify", "dns.zones.delete", "dns.zones.update", "dns.zones.sync",
+  "dns.status", "dns.zones.list", "dns.zones.create", "dns.zones.get", "dns.zones.verify", "dns.zones.delete", "dns.zones.setOwner", "dns.zones.update", "dns.zones.sync",
   "dns.zones.check", "dns.zones.lastCheck", "dns.zones.export", "dns.zones.import", "dns.zones.activity", "dns.records.set", "dns.records.delete",
   "admin.dnsServer.status", "admin.dnsServer.setEnabled", "admin.dnsServer.syncAll", "admin.dnsServer.nameservers", "admin.dnsServer.saveNameservers",
   // Wie mag zones aanmaken (dns/quota.ts).

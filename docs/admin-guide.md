@@ -221,6 +221,15 @@ MariaDB of its node. Unlinking keeps the existing databases. The MariaDB that th
 MariaDB port is open to other machines. For a database shared between machines, add an external host with an address the
 servers can reach.
 
+**Alias:** under **General › Alias** you set free text (for example `play.example.com`) that users see as the address of the server,
+on the cards and the server page. The real address stays visible next to it. The panel does not create DNS records for it.
+
+**Port protocol:** under **Network & access** every port has a choice TCP + UDP, TCP only or UDP only. A port that the template
+describes keeps the protocol of the template, and the Bedrock port stays UDP. The change works after a restart.
+
+**DNS zones for a user:** when adding a zone you can pick a user by name; on the page of an existing zone **Link to user** makes
+another user its owner. The records stay; a member who becomes owner loses the membership.
+
 **Adding a port:** click the **+** next to the address of a game server (in the list, on a card, on the server page, or under
 **Network & access**). Pick a free port of the node, or create a new one by typing its number. The port works after a restart of the
 server. Ports the node itself uses (daemon, SFTP, and 80/443 on a node with domains) are refused. Under **Network & access** you can

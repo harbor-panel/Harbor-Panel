@@ -211,6 +211,13 @@ export function createDnsMock(d: { id: () => number; userName: (id: number) => s
         z.rr.push({ fqdn: `${z.name}.`, type: "NS", ttl: 3600, values: NS.map((n) => ({ content: `${n.hostname}.`, managed: { source: "ns" as const, ref: null } })) });
         return detail(z);
       },
+      setOwner: ({ input, ctx }) => {
+        needOn();
+        viewer = ctx.session?.userId ?? 2;
+        const z = find(input.id);
+        z.ownerUserId = input.ownerUserId;
+        return detail(z);
+      },
       delete: ({ input }) => {
         const i = zones.findIndex((z) => z.id === input.id);
         if (i < 0) err("NOT_FOUND", "DNS_ZONE_NOT_FOUND");

@@ -68,6 +68,14 @@ describe("admin: server beheren", () => {
     expect(inputs(bodies, "admin.servers.addPort")[0]).toEqual({ uuid: GAME, allocationId: 4 });
   });
 
+  it("poorten: protocol achteraf wijzigen (alleen UDP)", async () => {
+    const server = await loadServer();
+    const { bodies } = renderWithTrpc(<PortsCard server={server} />, admin);
+    const p = server.allocations[0]!;
+    fireEvent.change(screen.getByLabelText(`Protocol of port ${p.port}`), { target: { value: "udp" } });
+    await waitFor(() => expect(inputs(bodies, "admin.servers.setPortProtocol")).toEqual([{ uuid: GAME, allocationId: p.id, protocol: "udp" }]));
+  });
+
   it("poorten: nieuwe poort aanmaken; een ongeldig nummer kan niet", async () => {
     const { bodies } = renderWithTrpc(<AddPortButton server={await loadServer()} compact />, admin);
     fireEvent.click(screen.getByRole("button", { name: "Add a port to SMP" }));

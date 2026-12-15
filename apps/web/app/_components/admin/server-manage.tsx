@@ -191,7 +191,11 @@ export function PortsCard({ server }: { server: ServerDetail }) {
     onSuccess: () => Promise.all([invalidate(), utils.admin.allocations.list.invalidate({ nodeId: server.node.id })]),
     onSettled: () => setConfirm(null),
   });
-  const set = (ids: number[]) => save.mutate({ uuid: server.uuid, allocationIds: ids });
+  const set = (ids: number[]) => (proto.reset(), save.mutate({ uuid: server.uuid, allocationIds: ids }));
+  const proto = trpc.admin.servers.setPortProtocol.useMutation({
+    onSuccess: () => Promise.all([invalidate(), utils.admin.allocations.list.invalidate({ nodeId: server.node.id })]),
+  });
+  const busy = save.isPending || proto.isPending;
   const ids = ports.map((p) => p.id);
   // De Bedrock-poort hoort bij Geyser en gaat via de pagina Bedrock; die telt hier niet als gewone poort.
   const games = ports.filter((p) => p.role !== "bedrock").length;
@@ -211,7 +215,28 @@ export function PortsCard({ server }: { server: ServerDetail }) {
               <code className="font-mono">
                 {p.ip}:{p.port}
               </code>
-              <span className="text-xs text-muted-foreground">{[t.ports[p.protocol], p.label].filter(Boolean).join(" · ")}</span>
+              {p.role === "bedrock" ? (
+                <span className="text-xs text-muted-foreground">{[t.ports[p.protocol], p.label].filter(Boolean).join(" · ")}</span>
+              ) : (
+                <>
+                  {/* Protocol achteraf wijzigen: TCP + UDP, alleen TCP of alleen UDP. */}
+                  <Select
+                    className="h-8 w-auto py-0 text-xs md:h-8"
+                    value={p.protocol}
+                    disabled={busy}
+                    aria-label={a.portsProtocolOf(p.port)}
+                    onChange={(e) => (save.reset(), proto.mutate({ uuid: server.uuid, allocationId: p.id, protocol: e.target.value as typeof p.protocol }))}
+                    data-testid="port-protocol"
+                  >
+                    {(["both", "tcp", "udp"] as const).map((x) => (
+                      <option key={x} value={x}>
+                        {t.ports[x]}
+                      </option>
+                    ))}
+                  </Select>
+                  {p.label && <span className="text-xs text-muted-foreground">{p.label}</span>}
+                </>
+              )}
               {p.primary && (
                 <Badge>
                   <Star /> {t.createForm.primary}
@@ -256,7 +281,8 @@ export function PortsCard({ server }: { server: ServerDetail }) {
           ))}
         </ul>
         {save.error && <AdminError error={save.error} />}
-        {save.isSuccess && (
+        {proto.error && <AdminError error={proto.error} />}
+        {(save.isSuccess || proto.isSuccess) && (
           <p className="text-sm text-success" role="status">
             {a.portsSaved}
           </p>

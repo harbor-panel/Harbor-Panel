@@ -350,6 +350,9 @@ export const ImageUpdateInfo = z.object({
 });
 export type ImageUpdateInfo = z.infer<typeof ImageUpdateInfo>;
 
+/** Alias van een server: één regel, max. 100 tekens, geen stuurtekens. */
+export const ServerAlias = z.string().trim().max(100).regex(/^[^\u0000-\u001f\u007f]*$/);
+
 export const ServerSummary = z.object({
   uuid: Uuid,
   shortId: z.string().length(8), // eerste 8 tekens van de uuid
@@ -361,6 +364,8 @@ export const ServerSummary = z.object({
   templateSlug: z.string(),
   nodeName: z.string(),
   primaryAddress: z.string().nullable(), // "ip:poort" (game) of eerste domein (web)
+  /** Vrije tekst van een admin (bv. play.example.com): zo tonen we het adres aan spelers; `primaryAddress` blijft het echte adres. */
+  alias: z.string().nullable().default(null),
   limits: Limits,
   isOwner: z.boolean(),
   owner: UserPublic,

@@ -8,6 +8,7 @@ import { useState } from "react";
 import type { DnsNameserver, DnsZone } from "@panel/api";
 import { isZoneName } from "@panel/api/dns-util";
 import { trpc } from "@/lib/trpc";
+import { UserPicker, type PickedUser } from "@/app/_components/admin/user-picker";
 import { PageHeader } from "@/app/_components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/app/_components/ui/alert";
 import { Badge, type BadgeVariant } from "@/app/_components/ui/badge";
@@ -157,7 +158,7 @@ function CreateZoneDialog({ open, onOpenChange, limit, used }: { open: boolean; 
   const utils = trpc.useUtils();
   const me = trpc.auth.me.useQuery();
   const [name, setName] = useState("");
-  const [owner, setOwner] = useState("");
+  const [owner, setOwner] = useState<PickedUser | null>(null);
   const create = trpc.dns.zones.create.useMutation({
     onSuccess: (z) => {
       void utils.dns.zones.list.invalidate();
@@ -165,7 +166,6 @@ function CreateZoneDialog({ open, onOpenChange, limit, used }: { open: boolean; 
     },
   });
   const valid = isZoneName(name);
-  const ownerId = owner.trim() && /^\d+$/.test(owner.trim()) ? Number(owner.trim()) : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent closeLabel={c.close} data-testid="dns-add-zone-dialog">
@@ -180,25 +180,20 @@ function CreateZoneDialog({ open, onOpenChange, limit, used }: { open: boolean; 
           className="mt-4 space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid) create.mutate({ name, ownerUserId: ownerId });
+            if (valid) create.mutate({ name, ownerUserId: owner?.id ?? null });
           }}
         >
           <div className="space-y-1.5">
             <Label htmlFor="dns-new-name">{t.create.name}</Label>
             <Input id="dns-new-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t.create.placeholder} autoComplete="off" spellCheck={false} inputMode="url" aria-invalid={(name !== "" && !valid) || undefined} data-testid="dns-new-name" />
           </div>
-          {me.data?.isAdmin && (
-            <div className="space-y-1.5">
-              <Label htmlFor="dns-new-owner">{t.create.owner}</Label>
-              <Input id="dns-new-owner" value={owner} onChange={(e) => setOwner(e.target.value)} inputMode="numeric" className="w-40" />
-            </div>
-          )}
+          {me.data?.isAdmin && me.data.totpVerified && <UserPicker value={owner} onChange={setOwner} label={t.create.owner} idBase="dns-new-owner" />}
           {create.error && (
             <p className="text-sm text-destructive" role="alert">
               {errorText(create.error)}
             </p>
           )}
-          <Button type="submit" disabled={!valid || create.isPending || (limit !== null && used >= limit && !ownerId)} data-testid="dns-new-submit">
+          <Button type="submit" disabled={!valid || create.isPending || (limit !== null && used >= limit && !owner)} data-testid="dns-new-submit">
             {create.isPending && <Spinner />} {t.create.submit}
           </Button>
         </form>

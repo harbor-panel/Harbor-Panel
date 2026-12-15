@@ -650,6 +650,11 @@ export const contract = {
       verify: mutation("user", byId.extend({ force: z.boolean().default(false) }), s.DnsZoneDetail),
       /** Eigenaar of admin. De zone verdwijnt van alle nameservers. */
       delete: mutation("user", byId, s.Ok),
+      /**
+       * Admin: de zone aan een (andere) gebruiker koppelen. Een lid dat eigenaar wordt verliest zijn lidmaatschap; de
+       * records blijven. NOT_FOUND `USER_NOT_FOUND`. Log `dns.zone.owner` (van, naar).
+       */
+      setOwner: mutation("admin", byId.extend({ ownerUserId: s.Id }), s.DnsZoneDetail),
       /** Eigenaar of admin: DNSSEC aan/uit (aan = ECDSAP256SHA256, één CSK) en de standaard-TTL. */
       update: mutation("user", byId.extend({ dnssec: z.boolean().optional(), defaultTtl: s.DnsTtl.optional() }), s.DnsZoneDetail),
       /** De panelrecords nu opnieuw zetten (gebeurt ook vanzelf bij elke wijziging en elke 5 minuten). */
@@ -1520,6 +1525,12 @@ export const contract = {
         server.extend({ allocationId: s.Id.optional(), port: z.number().int().min(1).max(65535).optional(), protocol: z.enum(["tcp", "udp", "both"]).default("both") }).refine((x) => (x.allocationId === undefined) !== (x.port === undefined), { message: "ALLOCATION_ID_OR_PORT" }),
         s.Allocation,
       ),
+      /**
+       * Protocol van een poort van deze server wijzigen (tcp, udp of beide). Alles of niets: faalt de daemon, dan blijft
+       * het oude protocol. Een poort die de template beschrijft houdt het protocol van de template. De Bedrock-poort moet UDP
+       * houden (BAD_REQUEST `BEDROCK_NEEDS_UDP`). Werkt na een herstart. Log `admin.server.port_protocol`.
+       */
+      setPortProtocol: mutation("admin", server.extend({ allocationId: s.Id, protocol: z.enum(["tcp", "udp", "both"]) }), s.Allocation),
       delete: mutation("admin", server, s.Ok),
       /**
        * Verplaatsen naar een andere node: stopt de server, kopieert de data (tar-stroom via het panel),
@@ -1537,6 +1548,8 @@ export const contract = {
       setDomainsAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
       /** Webterminal/SSH-shell voor deze server toestaan (nieuwe servers: uit; globaal: settings.terminalEnabled). */
       setTerminalAllowed: mutation("admin", server.extend({ allowed: z.boolean() }), s.Ok),
+      /** Alias (vrije tekst, bv. een domein) die gebruikers als adres zien; null of leeg = geen. Log `admin.server.alias`. */
+      setAlias: mutation("admin", server.extend({ alias: s.ServerAlias.nullable() }), s.Ok),
       /** Database-hosts van deze server. */
       databaseHosts: query("admin", server, s.ServerDatabaseHosts),
       /**

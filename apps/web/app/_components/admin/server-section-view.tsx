@@ -5,6 +5,7 @@ import { adminServerSections, type AdminServerSection } from "@/app/_components/
 import { DeleteServerCard, DomainsAllowedSection, LimitsCard, MoveNodeCard, OwnerCard, PortsCard, SleepMessageCard, SuspendSection, TemplateSection } from "@/app/_components/admin/server-manage";
 import { TerminalAllowedSection } from "@/app/_components/admin/terminal-toggles";
 import { ServerDatabaseHostsCard } from "@/app/_components/admin/server-db-hosts";
+import { AliasCard } from "@/app/_components/admin/alias-card";
 import { useFeatures } from "@/app/_components/setup/use-features";
 import { ImageUpdateCard } from "@/app/_components/image-updates";
 import { ServerNotificationsCard } from "@/app/_components/notifications/webhook-card";
@@ -39,6 +40,7 @@ function Cards({ section, server: s }: { section: AdminServerSection; server: Se
         <>
           <SuspendSection uuid={s.uuid} suspended={s.suspended} />
           <RenameCard server={s} />
+          <AliasCard key={`a-${s.uuid}`} server={s} />
           <OwnerCard server={s} />
         </>
       );

@@ -1,5 +1,5 @@
 {
-  "id": "25a87410-9f77-4b75-a94c-7fb3be643bed",
+  "id": "e6d0c7a7-15c3-429a-b2ad-11d944fd94ac",
   "prevId": "fd69fc71-7ed2-4af1-9ea4-13df2342a19e",
   "version": "7",
   "dialect": "postgresql",
@@ -11719,6 +11719,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "domains_allowed": {
           "name": "domains_allowed",

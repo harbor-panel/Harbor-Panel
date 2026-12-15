@@ -1,6 +1,6 @@
 import { pollAllNow } from "./node-cache";
 import type { DaemonServerSpec } from "@panel/api";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb, schema } from "./db";
 import { parsePorts } from "./routers/admin";
@@ -193,6 +193,37 @@ describe("admin.servers", () => {
     expect((await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).find((a) => a.id === allocC)!.serverUuid).toBe(uuid);
     await expect(admin.api.admin.servers.updateAllocations({ uuid, allocationIds: [] })).rejects.toThrow(/ALLOCATION_REQUIRED/);
     await expect(admin.api.admin.allocations.delete({ id: allocC })).rejects.toThrow(/ALLOCATION_IN_USE/);
+  });
+
+  it("setPortProtocol: tcp/udp/beide achteraf; daemonfout laat het oude staan; vreemde poort NOT_FOUND", async () => {
+    const mine = (await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).filter((x) => x.serverUuid === uuid);
+    const p = mine[0]!;
+    const proto = async () => (await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).find((x) => x.id === p.id)!.protocol;
+    expect(await admin.api.admin.servers.setPortProtocol({ uuid, allocationId: p.id, protocol: "udp" })).toMatchObject({ id: p.id, protocol: "udp" });
+    expect(await proto()).toBe("udp");
+    h.daemon.mode = "error500";
+    await expect(admin.api.admin.servers.setPortProtocol({ uuid, allocationId: p.id, protocol: "tcp" })).rejects.toThrow();
+    h.daemon.mode = "ok";
+    expect(await proto()).toBe("udp");
+    const free = (await admin.api.admin.allocations.list({ nodeId: h.localNodeId })).find((x) => !x.serverUuid);
+    if (free) await expect(admin.api.admin.servers.setPortProtocol({ uuid, allocationId: free.id, protocol: "tcp" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(player.api.admin.servers.setPortProtocol({ uuid, allocationId: p.id, protocol: "tcp" })).rejects.toThrow(/NOT_ADMIN/);
+    await admin.api.admin.servers.setPortProtocol({ uuid, allocationId: p.id, protocol: p.protocol });
+    expect(await proto()).toBe(p.protocol);
+  });
+
+  it("setAlias: vrije tekst die de eigenaar als adres ziet; leeg wist; alleen admins; gelogd", async () => {
+    expect((await admin.api.servers.get({ uuid })).alias).toBeNull();
+    await admin.api.admin.servers.setAlias({ uuid, alias: "  play.blokgenoten.test  " });
+    expect((await admin.api.servers.get({ uuid })).alias).toBe("play.blokgenoten.test");
+    expect((await admin.api.admin.servers.list({})).items.find((x) => x.uuid === uuid)!.alias).toBe("play.blokgenoten.test");
+    await expect(admin.api.admin.servers.setAlias({ uuid, alias: "a\nb" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(admin.api.admin.servers.setAlias({ uuid, alias: "x".repeat(101) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(player.api.admin.servers.setAlias({ uuid, alias: "mijn.test" })).rejects.toThrow(/NOT_ADMIN/);
+    await admin.api.admin.servers.setAlias({ uuid, alias: "" });
+    expect((await admin.api.servers.get({ uuid })).alias).toBeNull();
+    const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "admin.server.alias")).orderBy(desc(schema.activityLog.id)).limit(1);
+    expect(log!.metadata).toEqual({ from: "play.blokgenoten.test", to: null });
   });
 
   it("addPort: vrije of nieuwe poort erbij, bezet of gereserveerd geweigerd, daemonfout laat niets achter", async () => {
