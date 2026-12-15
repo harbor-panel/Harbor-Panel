@@ -126,3 +126,44 @@ describe("databases.setShared (Minecraft-netwerk)", () => {
     expect(log!.metadata).toEqual({ name: d.name });
   });
 });
+
+describe("databases.importFrom (losse database kopiëren)", () => {
+  it("maakt een nieuwe database en laat de daemon de bron erin kopiëren; privé-adres alleen voor beheerders; fout ruimt op", async () => {
+    const { imageProxyHooks } = await import("./webmail/image-proxy");
+    const orig = imageProxyHooks.resolve;
+    imageProxyHooks.resolve = async (host) => (host === "db.pelican.test" ? ["198.51.200.7"] : host === "intern.test" ? ["10.0.0.5"] : []);
+    try {
+      h.daemon.dbMoves.length = 0;
+      const source = { host: "db.pelican.test", port: 3306, database: "s1_luckperms", username: "u1_abc", password: "bron-geheim" };
+      const d = await player.api.databases.importFrom({ uuid, name: "perms", hostId: localId, source });
+      expect(d.name).toMatch(/_perms$/);
+      expect(h.daemon.dbMoves).toEqual([
+        { uuid, from: { name: "s1_luckperms", host: "db.pelican.test", port: 3306, username: "u1_abc", password: "bron-geheim" }, to: { name: d.name, host: "db1.test", port: 3306, username: d.username, password: d.password } },
+      ]);
+      const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "server.database.import")).orderBy(desc(schema.activityLog.id)).limit(1);
+      expect(log!.metadata).toEqual({ name: d.name, from: "db.pelican.test:3306/s1_luckperms" });
+      expect(JSON.stringify(log!.metadata)).not.toContain("bron-geheim");
+
+      // Privé-adres: gebruiker geweigerd, beheerder mag.
+      await expect(player.api.databases.importFrom({ uuid, name: "p2", hostId: localId, source: { ...source, host: "intern.test" } })).rejects.toMatchObject({ code: "FORBIDDEN", message: "DATABASE_SOURCE_PRIVATE" });
+      await expect(player.api.databases.importFrom({ uuid, name: "p2", hostId: localId, source: { ...source, host: "127.0.0.1" } })).rejects.toMatchObject({ code: "FORBIDDEN", message: "DATABASE_SOURCE_PRIVATE" });
+      await expect(player.api.databases.importFrom({ uuid, name: "p2", hostId: localId, source: { ...source, host: "onbekend.test" } })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "DATABASE_SOURCE_DNS" });
+      const a = await admin.api.databases.importFrom({ uuid, name: "p3", hostId: localId, source: { ...source, host: "intern.test" } });
+      await expect(helper.api.databases.importFrom({ uuid, name: "p4", hostId: localId, source })).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+      // Daemon faalt: nieuwe database weer weg (rij en MariaDB).
+      maria.dropped.length = 0;
+      h.daemon.dbMoveFails = true;
+      await expect(player.api.databases.importFrom({ uuid, name: "kapot", hostId: localId, source })).rejects.toThrow();
+      h.daemon.dbMoveFails = false;
+      expect(maria.dropped).toHaveLength(1);
+      expect(maria.dropped[0]).toMatch(/_kapot$/);
+      const names = (await player.api.databases.list({ uuid })).map((x) => x.name);
+      expect(names.some((n) => n.endsWith("_kapot"))).toBe(false);
+      await player.api.databases.delete({ id: d.id });
+      await admin.api.databases.delete({ id: a.id });
+    } finally {
+      imageProxyHooks.resolve = orig;
+    }
+  });
+});

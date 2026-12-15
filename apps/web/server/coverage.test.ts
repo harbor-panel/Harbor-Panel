@@ -99,7 +99,8 @@ export const NOTIFY2 = [
 ];
 /** Node-join: join-codes, voortgang, daemon bijwerken. */
 export const NODE_JOIN = ["admin.nodes.createJoin", "admin.nodes.joinCommand", "admin.nodes.joinStatus", "admin.nodes.checkReachability", "admin.nodes.dnsPreview", "admin.nodes.updateDaemon", "admin.nodes.uninstallCommand", "admin.nodes.setHttpRelay", "admin.nodes.relayStatus", "admin.nodes.npmStatus", "admin.nodes.setNpm", "admin.nodes.testNpm", "admin.nodes.dnsStatus", "admin.nodes.setDns", "admin.nodes.rotateDnsTsig", "admin.nodes.checkDnsPort", "admin.nodes.checkSftpPort", "admin.nodes.upnp", "admin.nodes.setUpnp", "servers.problems", "servers.acknowledgeCrash",
-  "servers.requestTerminal", "databases.move", "databases.setShared", "servers.portCheck", "servers.checkPorts"];
+  "servers.requestTerminal", "databases.move", "databases.setShared",
+  "databases.importFrom", "servers.portCheck", "servers.checkPorts"];
 /** Verbruiksgrafieken. */
 export const STATS = ["servers.statsHistory", "servers.statsSparklines"];
 /** Rondleiding bij het eerste gebruik. */

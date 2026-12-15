@@ -714,6 +714,27 @@ export const contract = {
      * LuckPerms-database voor het hele netwerk. Die servers zien hem in `databases.list` met `sharedFrom` (alleen-lezen).
      */
     setShared: mutation("user", byId.extend({ shared: z.boolean() }), s.Database),
+    /**
+     * Een bestaande MariaDB/MySQL-database (bv. uit Pelican/Pterodactyl) kopiëren naar een nieuwe database van deze server:
+     * zelfde invoer als `create`, plus de login van de bron. De daemon dumpt de bron en laadt hem in de nieuwe database; de
+     * server staat zolang uit. Bij een fout is de nieuwe database weer weg. Alleen beheerders mogen een privé-adres als bron
+     * geven (anders FORBIDDEN `DATABASE_SOURCE_PRIVATE`).
+     */
+    importFrom: mutation(
+      "user",
+      server.extend({
+        name: z.string().regex(/^[a-zA-Z0-9_]{1,48}$/),
+        hostId: s.Id.nullable().default(null),
+        source: z.object({
+          host: z.string().regex(/^[A-Za-z0-9_.:-]{1,253}$/),
+          port: z.number().int().min(1).max(65535).default(3306),
+          database: z.string().regex(/^[A-Za-z0-9_]{1,64}$/),
+          username: z.string().regex(/^[A-Za-z0-9_.-]{1,80}$/),
+          password: z.string().min(1).max(256),
+        }),
+      }),
+      s.Database,
+    ),
     resetPassword: mutation("user", byId, s.Database),
     delete: mutation("user", byId, s.Ok),
     /** Zijbalk: tonen we phpMyAdmin, welke database-hosts staan erin, en zijn er databases (externe hosts) die er niet in komen? */

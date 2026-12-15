@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRightLeft, Database as DbIcon, Network, Eye, EyeOff, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Database as DbIcon, Download, Network, Eye, EyeOff, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Database } from "@panel/api";
@@ -75,7 +75,34 @@ function CreateDatabase({ uuid }: { uuid: string }) {
       void utils.databases.list.invalidate({ uuid });
     },
   });
+  const [imp, setImp] = useState(false);
+  const [src, setSrc] = useState({ host: "", port: "", database: "", username: "", password: "" });
+  const importFrom = trpc.databases.importFrom.useMutation({
+    onSuccess: () => {
+      setName("");
+      setTouched(false);
+      setImp(false);
+      setSrc({ host: "", port: "", database: "", username: "", password: "" });
+      void utils.databases.list.invalidate({ uuid });
+    },
+  });
+  const srcOk = !!src.host.trim() && /^[A-Za-z0-9_]{1,64}$/.test(src.database.trim()) && !!src.username.trim() && !!src.password;
+  const busy = create.isPending || importFrom.isPending;
   const err = DB_NAME_RE.test(name) ? null : t.databases.nameError;
+  const srcField = (k: keyof typeof src, label: string, extra?: { type?: string; placeholder?: string; numeric?: boolean }) => (
+    <div className="min-w-0 space-y-1">
+      <Label htmlFor={`db-src-${k}`}>{label}</Label>
+      <Input
+        id={`db-src-${k}`}
+        type={extra?.type}
+        inputMode={extra?.numeric ? "numeric" : undefined}
+        placeholder={extra?.placeholder}
+        value={src[k]}
+        autoComplete="off"
+        onChange={(e) => setSrc((cur) => ({ ...cur, [k]: extra?.numeric ? e.target.value.replace(/\D/g, "") : e.target.value }))}
+      />
+    </div>
+  );
   return (
     <Card>
       <CardHeader>
@@ -88,7 +115,16 @@ function CreateDatabase({ uuid }: { uuid: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (!err) create.mutate({ uuid, name, hostId: hostId && hosts.data?.some((h) => h.id === hostId) ? hostId : null });
+            if (err) return;
+            const host = hostId && hosts.data?.some((h) => h.id === hostId) ? hostId : null;
+            if (!imp) return create.mutate({ uuid, name, hostId: host });
+            if (!srcOk) return;
+            importFrom.mutate({
+              uuid,
+              name,
+              hostId: host,
+              source: { host: src.host.trim(), port: src.port ? Number(src.port) : 3306, database: src.database.trim(), username: src.username.trim(), password: src.password },
+            });
           }}
         >
           <div className="min-w-56 flex-1 space-y-1">
@@ -98,6 +134,7 @@ function CreateDatabase({ uuid }: { uuid: string }) {
             <Input id="db-name" placeholder={t.databases.placeholder} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={(touched && !!err) || undefined} />
             {touched && err && <p className="text-xs text-destructive">{err}</p>}
             {create.error && <p className="text-sm text-destructive">{errorText(create.error)}</p>}
+            {importFrom.error && <p className="text-sm text-destructive">{errorText(importFrom.error)}</p>}
           </div>
           {hosts.data && hosts.data.length > 1 && (
             <div className="w-full space-y-1 sm:w-56">
@@ -113,9 +150,27 @@ function CreateDatabase({ uuid }: { uuid: string }) {
               </Select>
             </div>
           )}
-          <Button type="submit" disabled={create.isPending || hosts.data?.length === 0}>
-            {create.isPending ? <Spinner /> : <Plus />} {t.common.create}
+          <Button type="submit" disabled={busy || hosts.data?.length === 0 || (imp && !srcOk)} data-testid="db-create-submit">
+            {busy ? <Spinner /> : imp ? <Download /> : <Plus />} {imp ? t.databases.importRun : t.common.create}
           </Button>
+          {hosts.data?.length !== 0 && (
+            <Button type="button" variant="ghost" size="sm" className="w-full justify-start sm:w-auto" onClick={() => setImp((v) => !v)} disabled={busy} data-testid="db-import-toggle">
+              <Download /> {imp ? t.databases.importClose : t.databases.importOpen}
+            </Button>
+          )}
+          {imp && (
+            <div className="w-full space-y-3 rounded-lg border border-border p-3" data-testid="db-import">
+              <p className="text-sm text-muted-foreground">{t.databases.importText}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {srcField("host", t.databases.importHost, { placeholder: "db.example.com" })}
+                {srcField("port", t.databases.port, { placeholder: "3306", numeric: true })}
+                {srcField("database", t.databases.importDatabase, { placeholder: "s1_luckperms" })}
+                {srcField("username", t.databases.user)}
+                {srcField("password", t.databases.password, { type: "password" })}
+              </div>
+              {importFrom.isPending && <p className="text-xs text-muted-foreground">{t.databases.importing}</p>}
+            </div>
+          )}
           {hosts.data?.length === 0 && <p className="w-full text-sm text-muted-foreground" data-testid="db-no-hosts">{t.databases.noHosts}</p>}
         </form>
       </CardContent>

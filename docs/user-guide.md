@@ -266,6 +266,11 @@ database only. The tab shows host, port, database name, user and a password you 
 - **Move** copies a database to another linked host (for example from the MariaDB of the node to an external host). Name, user and
   password stay the same; only the host changes, so update the host in your app or plugin afterwards. The server is stopped while
   copying and starts again if it was running. The old copy is removed once the new one is in place; if copying fails, nothing changes.
+- **Import existing database** (below the create field) copies one existing MariaDB/MySQL database, for example from Pelican or
+  Pterodactyl, into a new database of this server: type the name of the new database, then the host, port, database name, user and
+  password of the source, and press **Import**. Only that one database is copied; the source is only read. The server is stopped while
+  copying. The source must be reachable from the node on a public address (admins may also use internal addresses). Afterwards point
+  your plugin or app to the new host, database, user and password shown on the card.
 - **Share in network** (Minecraft networks only): the proxy and every backend of the same network then see this database on their
   own Databases tab, marked *shared by <server>*, with the same host, user and password. Handy for one LuckPerms or economy
   database for the whole network. Only servers of the same owner that can reach the host see it; only the server that owns the

@@ -87,6 +87,24 @@ describe("gebruiker: databaseserver kiezen", () => {
     fireEvent.click(await screen.findByTestId("db-share"));
     await waitFor(() => expect(inputs(bodies, "databases.setShared")).toEqual([{ id: 7, shared: true }]));
   });
+  it("bestaande database importeren met de login van de bron", async () => {
+    const { bodies } = renderWithTrpc(<DatabaseManager uuid={SMP} />, { session: sessionFor("admin"), locale: "en", patch: (m) => withHosts([{ id: 1, name: "mariadb", isDefault: true }])(m) });
+    fireEvent.click(await screen.findByTestId("db-import-toggle"));
+    const submit = screen.getByTestId("db-create-submit") as HTMLButtonElement;
+    expect(submit.textContent).toContain("Import");
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText("e.g. wordpress"), { target: { value: "perms" } });
+    fireEvent.change(screen.getByLabelText("Source host"), { target: { value: "db.pelican.test" } });
+    fireEvent.change(screen.getByLabelText("Source database name"), { target: { value: "s1_luckperms" } });
+    fireEvent.change(screen.getByLabelText("User"), { target: { value: "u1_abc" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "geheim" } });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(inputs(bodies, "databases.importFrom")).toEqual([{ uuid: SMP, name: "perms", hostId: null, source: { host: "db.pelican.test", port: 3306, database: "s1_luckperms", username: "u1_abc", password: "geheim" } }]),
+    );
+    expect(inputs(bodies, "databases.create")).toEqual([]);
+  });
   it("één host: geen verplaatsknop", async () => {
     renderWithTrpc(<DatabaseManager uuid={SMP} />, { session: sessionFor("admin"), locale: "en", patch: (m) => (withHosts([{ id: 1, name: "mariadb", isDefault: true }])(m), ((m.databases as { list: unknown }).list = () => [{ id: 7, serverUuid: SMP, hostId: 1, hostName: "mariadb", host: "h", port: 3306, name: "s_x", username: "u_x", password: "p", adminerUrl: null }])) });
     await screen.findByTestId("database-card");

@@ -942,6 +942,11 @@ export function createMock(): Implementation {
         databases.push(x);
         return x;
       },
+      importFrom: ({ input }) => {
+        const x = database(id(), input.uuid, input.name);
+        databases.push(x);
+        return x;
+      },
       setShared: ({ input }) => {
         const x = databases.find((y) => y.id === input.id) ?? notFound("database");
         x.sharedNetwork = input.shared;

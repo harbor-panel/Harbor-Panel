@@ -6,6 +6,12 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- **Import one existing database** (Databases › **Import existing database**): give the login of a MariaDB/MySQL database (for example
+  from Pelican or Pterodactyl) and the daemon copies just that database into a new database of the server. Non-admins can only import
+  from public addresses. New procedure `databases.importFrom`.
+
 ## [0.15.8] - 2026-12-15
 
 ### Added

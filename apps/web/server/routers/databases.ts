@@ -13,6 +13,7 @@ import { isFullAdmin, requireServer, type ServerAccess } from "../servers-data";
 import { issueToken, pmaAccess, pmaEnabled, pmaHasAccess } from "../pma";
 import { getEnv } from "../env";
 import { reserveDatabase } from "./quotas";
+import { ImageProxyError, resolvePublic } from "../webmail/image-proxy";
 import type { Ctx } from "@panel/api";
 
 type HostRow = typeof schema.databaseHosts.$inferSelect;
@@ -191,6 +192,36 @@ export const databases: Implementation["databases"] = {
   create: async ({ input, ctx }) => {
     const a = await requireServer(ctx, input.uuid, "database.manage", { mutates: true });
     return createServerDatabase(ctx, a, input.uuid, input.name, input.hostId);
+  },
+
+  importFrom: async ({ input, ctx }) => {
+    const a = await requireServer(ctx, input.uuid, "database.manage", { mutates: true });
+    const src = input.source;
+    // Gewone gebruikers mogen de daemon niet naar interne adressen laten verbinden (de dbtool krijgt een egress-uitzondering).
+    if (!isFullAdmin(ctx)) {
+      try {
+        await resolvePublic(src.host);
+      } catch (e) {
+        if (e instanceof ImageProxyError && e.status === 502) throw new TRPCError({ code: "BAD_REQUEST", message: "DATABASE_SOURCE_DNS" });
+        throw new TRPCError({ code: "FORBIDDEN", message: "DATABASE_SOURCE_PRIVATE" });
+      }
+    }
+    const db = await createServerDatabase(ctx, a, input.uuid, input.name, input.hostId);
+    const b = a.bundle;
+    const [h] = await getDb().select().from(schema.databaseHosts).where(eq(schema.databaseHosts.id, db.hostId));
+    try {
+      await daemonFor(b.node).moveDatabase(b.server.uuid, {
+        from: { name: src.database, host: src.host, port: src.port, username: src.username, password: src.password },
+        to: { name: db.name, host: h!.host, port: h!.port, username: db.username, password: db.password },
+      });
+    } catch (e) {
+      await dropDatabase(h!, db.name, db.username).catch(() => {});
+      await getDb().delete(schema.databases).where(eq(schema.databases.id, db.id));
+      if (e instanceof DaemonHttpError && e.status === 404 && /unknown path/i.test(e.message)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DAEMON_TOO_OLD" });
+      throw toTrpcError(e);
+    }
+    await logActivity({ action: "server.database.import", userId: ctx.session!.userId, serverId: b.server.id, metadata: { name: db.name, from: `${src.host}:${src.port}/${src.database}` }, ip: ctx.ip, ctx });
+    return db;
   },
 
   hosts: async ({ input, ctx }) => {
