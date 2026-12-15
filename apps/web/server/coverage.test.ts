@@ -74,7 +74,7 @@ export const AUTH_HARDENING = [
   "account.passkeys.list", "account.passkeys.registerOptions", "account.passkeys.register", "account.passkeys.rename", "account.passkeys.delete",
   "admin.users.passkeys", "admin.users.deletePasskeys",
   // Accounts aanmaken (Beheer › Gebruikers › Nieuwe gebruiker), uitnodigingen, tijdelijk wachtwoord, admin-rol.
-  "admin.users.createAccount", "admin.users.setAdmin", "admin.users.invite", "admin.users.revokeInvite", "admin.users.temporaryPassword",
+  "admin.users.createAccount", "admin.users.delete", "admin.users.setAdmin", "admin.users.invite", "admin.users.revokeInvite", "admin.users.temporaryPassword",
   "auth.inviteInfo", "auth.inviteTotpSetup", "auth.acceptInvite", "auth.changeRequiredPassword",
   // Inlogmethoden koppelen (Discord aan een bestaand account, de vraag na het inloggen).
   "account.loginMethods", "account.discordLinkUrl", "account.unlinkDiscord", "account.dismissLoginPrompt",
