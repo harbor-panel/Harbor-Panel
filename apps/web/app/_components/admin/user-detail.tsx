@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Ban, CircleAlert, Fingerprint, KeyRound, LogOut, ShieldCheck, ShieldPlus, ShieldMinus, UserRound } from "lucide-react";
+import { ArrowLeft, Ban, Trash2, CircleAlert, Fingerprint, KeyRound, LogOut, ShieldCheck, ShieldPlus, ShieldMinus, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { LoginUsername } from "@panel/api/schemas";
@@ -25,7 +25,7 @@ import { displayName, UserAvatar } from "@/app/_components/user-avatar";
 import { formatDate } from "@/app/_lib/format";
 import { useT } from "@/app/_lib/i18n";
 
-type Op = "block" | "totp" | "admin" | "sessions";
+type Op = "block" | "totp" | "admin" | "sessions" | "delete";
 
 export function UserDetail({ id }: { id: number }) {
   const t = useT();
@@ -35,6 +35,7 @@ export function UserDetail({ id }: { id: number }) {
   const servers = trpc.admin.servers.list.useQuery({ limit: 100, ownerId: id });
   const activity = trpc.admin.activity.search.useQuery({ limit: 20, userId: id });
   const [confirm, setConfirm] = useState<Op | null>(null);
+  const [typed, setTyped] = useState("");
   const refresh = () => {
     setConfirm(null);
     void utils.admin.users.get.invalidate({ id });
@@ -47,11 +48,14 @@ export function UserDetail({ id }: { id: number }) {
   const revokeSessions = trpc.admin.users.revokeSessions.useMutation({ onSuccess: refresh });
   // Admin-recht via users.is_admin (werkt ook zonder Discord); afnemen weigert de server bij de eigenaar en de laatste admin.
   const setAdmin = trpc.admin.users.setAdmin.useMutation({ onSuccess: refresh });
+  const del = trpc.admin.users.delete.useMutation({ onSuccess: () => void utils.admin.users.list.invalidate() });
   const me = trpc.auth.me.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const u = user.data;
   const isOwner = !!u?.isOwner;
-  const busy = block.isPending || reset.isPending || revokeSessions.isPending || setAdmin.isPending;
-  const error = block.error ?? reset.error ?? revokeSessions.error ?? setAdmin.error;
+  const busy = block.isPending || reset.isPending || revokeSessions.isPending || setAdmin.isPending || del.isPending;
+  const error = block.error ?? reset.error ?? revokeSessions.error ?? setAdmin.error ?? del.error;
+  // Overtypen ter bevestiging: de loginnaam, anders de weergavenaam, anders het Discord-ID.
+  const deleteWord = u ? (u.loginUsername ?? u.name ?? u.discordId) : "";
   const acc = t.accounts.detail;
 
   const run = () => {
@@ -60,9 +64,22 @@ export function UserDetail({ id }: { id: number }) {
     else if (confirm === "totp") reset.mutate({ id });
     else if (confirm === "sessions") revokeSessions.mutate({ id });
     else if (confirm === "admin") setAdmin.mutate({ id, admin: !u.isAdmin });
+    else if (confirm === "delete") del.mutate({ id });
   };
-  const confirmLabel = confirm === "block" ? (u?.blocked ? u2.unblock : u2.block) : confirm === "totp" ? u2.resetTotp : confirm === "sessions" ? u2.revokeSessions : u?.isAdmin ? t.accounts.detail.removeAdmin : t.accounts.detail.makeAdmin;
+  const confirmLabel = confirm === "delete" ? u2.delete : confirm === "block" ? (u?.blocked ? u2.unblock : u2.block) : confirm === "totp" ? u2.resetTotp : confirm === "sessions" ? u2.revokeSessions : u?.isAdmin ? t.accounts.detail.removeAdmin : t.accounts.detail.makeAdmin;
 
+  if (del.isSuccess) {
+    return (
+      <Alert data-testid="user-deleted">
+        <AlertTitle>{u2.deleted}</AlertTitle>
+        <AlertDescription>
+          <Link href="/admin/users" className="text-primary underline-offset-4 hover:underline">
+            {u2.back}
+          </Link>
+        </AlertDescription>
+      </Alert>
+    );
+  }
   return (
     <div className="space-y-6" data-testid="user-detail">
       <Link href="/admin/users" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -120,7 +137,23 @@ export function UserDetail({ id }: { id: number }) {
               </dl>
 
               {error && <AdminError error={error} />}
-              {confirm ? (
+              {confirm === "delete" ? (
+                <div className="space-y-2 rounded-lg border border-destructive/40 p-3" data-testid="user-delete-confirm">
+                  <p className="text-sm">{u2.deleteConfirm}</p>
+                  <Label htmlFor="user-delete-word" className="text-xs text-muted-foreground">
+                    {u2.deleteType(deleteWord)}
+                  </Label>
+                  <Input id="user-delete-word" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="sm:w-72" data-testid="user-delete-word" />
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="destructive" disabled={busy || typed.trim() !== deleteWord} onClick={run} data-testid="user-delete-run">
+                      {busy && <Spinner />} {u2.delete}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirm(null)}>
+                      {t.common.cancel}
+                    </Button>
+                  </div>
+                </div>
+              ) : confirm ? (
                 <div className="flex flex-wrap items-center gap-2" data-testid="user-confirm">
                   <span className="text-sm text-muted-foreground">
                     {confirm === "admin" ? (u.isAdmin ? (u.id === me.data?.user.id ? acc.removeSelfConfirm : acc.removeAdminConfirm) : acc.makeAdminConfirm) : u2.confirm}
@@ -147,6 +180,19 @@ export function UserDetail({ id }: { id: number }) {
                   </Button>
                   <Button variant="outline" disabled={isOwner && u.isAdmin} onClick={() => setConfirm("admin")} data-testid="user-admin-toggle">
                     {u.isAdmin ? <ShieldMinus /> : <ShieldPlus />} {u.isAdmin ? acc.removeAdmin : acc.makeAdmin}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="text-destructive"
+                    disabled={isOwner || u.isAdmin || u.id === me.data?.user.id}
+                    title={u.isAdmin ? u2.deleteAdminFirst : undefined}
+                    onClick={() => {
+                      setTyped("");
+                      setConfirm("delete");
+                    }}
+                    data-testid="user-delete"
+                  >
+                    <Trash2 /> {u2.delete}
                   </Button>
                 </div>
               )}

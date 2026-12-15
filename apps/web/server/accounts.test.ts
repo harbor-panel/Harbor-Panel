@@ -332,3 +332,32 @@ describe("admin-rol", () => {
     expect(me).toMatchObject({ isOwner: true, hasDiscord: true });
   });
 });
+
+describe("gebruiker verwijderen", () => {
+  it("weigert zichzelf, de eigenaar en admins; met servers eerst opruimen; daarna weg met sessies en subuser-rechten, log blijft", async () => {
+    const admin = await owner();
+    const other = await h.user({ discordId: "410000000000000090", admin: true, totp: true });
+    const plain = await h.user({ discordId: "410000000000000091", name: "Weg" });
+    await expect(admin.api.admin.users.delete({ id: admin.id })).rejects.toMatchObject({ code: "FORBIDDEN", message: "CANNOT_DELETE_SELF" });
+    await expect(other.api.admin.users.delete({ id: admin.id })).rejects.toMatchObject({ code: "FORBIDDEN", message: "CANNOT_DELETE_OWNER" });
+    await expect(admin.api.admin.users.delete({ id: other.id })).rejects.toMatchObject({ code: "FORBIDDEN", message: "USER_IS_ADMIN" });
+    await expect(plain.api.admin.users.delete({ id: other.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    const srv = await admin.api.admin.servers.create({
+      name: "Van Weg", ownerId: plain.id, nodeId: h.localNodeId, templateId: await h.templateId("testgame"),
+      limits: { cpuPct: 100, ramMb: 512, swapMb: 0, diskMb: 1024 }, allocationIds: [await h.allocation(25690)], variables: {}, startOnInstall: false,
+    });
+    await expect(admin.api.admin.users.delete({ id: plain.id })).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: "USER_HAS_SERVERS" });
+    // overdragen, plain blijft subuser
+    await admin.api.admin.servers.updateOwner({ uuid: srv.uuid, ownerId: admin.id });
+    await admin.api.subusers.invite({ uuid: srv.uuid, who: "410000000000000091", permissions: ["console.read"] });
+
+    await admin.api.admin.users.delete({ id: plain.id });
+    await expect(admin.api.admin.users.get({ id: plain.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await getDb().select().from(schema.sessions).where(eq(schema.sessions.userId, plain.id))).toEqual([]);
+    expect(await getDb().select().from(schema.subusers).where(eq(schema.subusers.userId, plain.id))).toEqual([]);
+    await expect(plain.api.auth.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "admin.user.delete"));
+    expect(log!.metadata).toMatchObject({ targetUserId: plain.id, name: "Weg" });
+  });
+});

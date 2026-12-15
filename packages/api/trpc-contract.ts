@@ -1616,6 +1616,14 @@ export const contract = {
        */
       temporaryPassword: mutation("admin", byId.extend({ username: s.LoginUsername.optional() }), s.TemporaryPassword),
       setBlocked: mutation("admin", byId.extend({ blocked: z.boolean() }), s.Ok),
+      /**
+       * Account definitief verwijderen (sessies, sleutels, passkeys, subuser-rechten, meldingen en statuspagina's gaan mee;
+       * het activiteitenlog blijft, zonder koppeling). Eerst opruimen of overdragen, anders PRECONDITION_FAILED:
+       * `USER_HAS_SERVERS`, `USER_HAS_DNS_ZONES`, `USER_HAS_MAIL_DOMAINS`, `USER_HAS_SUBSCRIPTIONS` (niet opgezegd),
+       * `USER_HAS_INVOICES` (facturen blijven bewaard: blokkeer zo iemand). FORBIDDEN `CANNOT_DELETE_SELF`,
+       * `CANNOT_DELETE_OWNER`, `USER_IS_ADMIN` (eerst het admin-recht afnemen). NOT_FOUND `USER_NOT_FOUND`.
+       */
+      delete: mutation("admin", byId, s.Ok),
       resetTotp: mutation("admin", byId, s.Ok),
       /** Backup-login van een gebruiker (ook van de admin zelf). */
       getPasswordLogin: query("admin", byId, s.PasswordLoginStatus),

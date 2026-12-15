@@ -812,6 +812,36 @@ export const admin = {
       await logActivity({ action: input.blocked ? "admin.user.block" : "admin.user.unblock", userId: uid(ctx), metadata: { targetUserId: input.id }, ip: ctx.ip, ctx });
       return ok;
     },
+    delete: async ({ input, ctx }) => {
+      const target = await adminUser(input.id);
+      if (target.id === uid(ctx)) throw new TRPCError({ code: "FORBIDDEN", message: "CANNOT_DELETE_SELF" });
+      if (target.isOwner || (target.hasDiscord && target.discordId === (await getOwnerDiscordId()))) throw new TRPCError({ code: "FORBIDDEN", message: "CANNOT_DELETE_OWNER" });
+      if (target.isAdmin) throw new TRPCError({ code: "FORBIDDEN", message: "USER_IS_ADMIN" });
+      await getDb().transaction(async (tx) => {
+        // Zelfde slot als setAdmin; de rij vergrendelen zodat er intussen geen server of zone bij komt.
+        await tx.execute(sql`select pg_advisory_xact_lock(4242011)`);
+        await tx.execute(sql`select 1 from ${schema.users} where ${schema.users.id} = ${input.id} for update`);
+        const has = async (q: Promise<{ n: number }[]>) => ((await q)[0]?.n ?? 0) > 0;
+        const blockers: [string, Promise<{ n: number }[]>][] = [
+          ["USER_HAS_SERVERS", tx.select({ n: count() }).from(schema.servers).where(eq(schema.servers.ownerId, input.id))],
+          ["USER_HAS_DNS_ZONES", tx.select({ n: count() }).from(schema.dnsZones).where(eq(schema.dnsZones.ownerUserId, input.id))],
+          ["USER_HAS_MAIL_DOMAINS", tx.select({ n: count() }).from(schema.mailDomains).where(eq(schema.mailDomains.ownerUserId, input.id))],
+          ["USER_HAS_SUBSCRIPTIONS", tx.select({ n: count() }).from(schema.subscriptions).where(and(eq(schema.subscriptions.userId, input.id), sql`${schema.subscriptions.status} <> 'canceled'`))],
+          ["USER_HAS_INVOICES", tx.select({ n: count() }).from(schema.invoices).where(eq(schema.invoices.userId, input.id))],
+        ];
+        for (const [code, q] of blockers) if (await has(q)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: code });
+        if (target.hasDiscord) await tx.delete(schema.adminDiscordIds).where(eq(schema.adminDiscordIds.discordId, target.discordId));
+        await tx.delete(schema.users).where(eq(schema.users.id, input.id));
+      });
+      await logActivity({
+        action: "admin.user.delete",
+        userId: uid(ctx),
+        metadata: { targetUserId: input.id, name: target.name, username: target.loginUsername, discordId: target.hasDiscord ? target.discordId : null },
+        ip: ctx.ip,
+        ctx,
+      });
+      return ok;
+    },
     revokeSessions: async ({ input, ctx }) => {
       await adminUser(input.id);
       const revoked = await deleteUserSessions(input.id);

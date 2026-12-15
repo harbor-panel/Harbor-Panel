@@ -1483,6 +1483,15 @@ export function createMock(): Implementation {
           return { username, password: "mock-Tijdelijk-1234" };
         },
         setBlocked: () => ok,
+        delete: ({ input, ctx }) => {
+          const u = adminUser(user(input.id));
+          if (u.id === ctx.session?.userId) throw new TRPCError({ code: "FORBIDDEN", message: "CANNOT_DELETE_SELF" });
+          if (u.isOwner) throw new TRPCError({ code: "FORBIDDEN", message: "CANNOT_DELETE_OWNER" });
+          if (u.isAdmin) throw new TRPCError({ code: "FORBIDDEN", message: "USER_IS_ADMIN" });
+          if (u.serverCount) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "USER_HAS_SERVERS" });
+          db.users = db.users.filter((x) => x.id !== input.id);
+          return ok;
+        },
         resetTotp: ({ input }) => (db.totpEnabled.set(input.id, false), ok),
         getPasswordLogin: ({ input }) => (user(input.id), pwStatus(input.id)),
         setPasswordLogin: ({ input }) => (user(input.id), { password: "mock-Wachtwoord-1234", status: setPw(input.id, input.username, true) }),
