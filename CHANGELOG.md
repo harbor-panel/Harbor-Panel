@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.9] - 2026-12-15
+
 ### Added
 
 - **Import one existing database** (Databases › **Import existing database**): give the login of a MariaDB/MySQL database (for example
