@@ -146,6 +146,15 @@ export function toSummary(b: ServerBundle, viewerId: number, status?: ServerStat
   };
 }
 
+/**
+ * Alias gezet en geen volledige admin: het echte adres gaat niet mee. `primaryAddress` wordt de alias (alleen bij
+ * game-servers; een domein van een website is niet geheim) en de IP's van de poorten worden 0.0.0.0 (poortnummers blijven).
+ */
+export function hideRealAddress<T extends ServerSummary & { allocations?: { ip: string }[] }>(s: T, fullAdmin: boolean): T {
+  if (fullAdmin || !s.alias || s.type === "web") return s;
+  return { ...s, primaryAddress: s.alias, ...(s.allocations ? { allocations: s.allocations.map((a) => ({ ...a, ip: "0.0.0.0" })) } : {}) };
+}
+
 /** SFTP-gebruikersnaam `<naam>.<shortId>`; de naam in kleine letters zonder rare tekens. */
 export function sftpUsername(name: string | null, discordId: string | null, uuid: string): string {
   const base = (name ?? discordId ?? "user").toLowerCase().replace(/[^a-z0-9_-]+/g, "").slice(0, 32) || (discordId ?? "user");

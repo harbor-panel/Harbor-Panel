@@ -15,7 +15,7 @@ import { serverNetwork } from "../network";
 import { getTerminalEnabled } from "../settings";
 import { notify } from "../notify";
 import { forbidApiKey, keyAllowsServer } from "../apikey";
-import { imagePolicyOf, isFullAdmin, fetchServers, limitsOf, sleepOf, autoRestartOf, requireServer, isSuspendedFor, serverVariables, toDetail, toSummary, liveViews, type ServerBundle } from "../servers-data";
+import { hideRealAddress, imagePolicyOf, isFullAdmin, fetchServers, limitsOf, sleepOf, autoRestartOf, requireServer, isSuspendedFor, serverVariables, toDetail, toSummary, liveViews, type ServerBundle } from "../servers-data";
 
 const ok = { ok: true as const };
 const POWER_STATE: Record<"start" | "stop" | "restart" | "kill", ServerStatus> = { start: "starting", stop: "stopping", restart: "stopping", kill: "offline" };
@@ -52,7 +52,7 @@ export const servers: Pick<
     const live = await liveViews(rows);
     return rows.map((b) => {
       const l = live.get(b.server.uuid);
-      return toSummary(b, uid, l?.status, l?.lastSeenAt);
+      return hideRealAddress(toSummary(b, uid, l?.status, l?.lastSeenAt), isFullAdmin(ctx));
     });
   },
 
@@ -65,7 +65,7 @@ export const servers: Pick<
       serverNetwork(a.bundle),
       getTerminalEnabled(),
     ]);
-    return toDetail(a.bundle, { id: viewer!.id, name: viewer!.name, discordId: viewer!.discordId }, a.permissions, vars, { status: live.status, lastSeenAt: live.lastSeenAt, installedAt: a.bundle.server.installedAt ?? live.installedAt }, net, terminalGlobal);
+    return hideRealAddress(toDetail(a.bundle, { id: viewer!.id, name: viewer!.name, discordId: viewer!.discordId }, a.permissions, vars, { status: live.status, lastSeenAt: live.lastSeenAt, installedAt: a.bundle.server.installedAt ?? live.installedAt }, net, terminalGlobal), isFullAdmin(ctx));
   },
 
   stats: async ({ input, ctx }) => {

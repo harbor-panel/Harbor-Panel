@@ -228,6 +228,12 @@ describe("admin.servers", () => {
     await admin.api.admin.servers.setAlias({ uuid, alias: "  play.blokgenoten.test  " });
     expect((await admin.api.servers.get({ uuid })).alias).toBe("play.blokgenoten.test");
     expect((await admin.api.admin.servers.list({})).items.find((x) => x.uuid === uuid)!.alias).toBe("play.blokgenoten.test");
+    // de eigenaar (geen admin) krijgt het echte adres niet: alias als adres, poorten zonder IP
+    const own = await player.api.servers.get({ uuid });
+    expect(own.primaryAddress).toBe("play.blokgenoten.test");
+    expect(own.allocations.every((x) => x.ip === "0.0.0.0" && x.port > 0)).toBe(true);
+    expect((await player.api.servers.list()).find((x) => x.uuid === uuid)!.primaryAddress).toBe("play.blokgenoten.test");
+    expect((await admin.api.servers.get({ uuid })).primaryAddress).toMatch(/^\d+\.\d+\.\d+\.\d+:\d+$/);
     await expect(admin.api.admin.servers.setAlias({ uuid, alias: "a\nb" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(admin.api.admin.servers.setAlias({ uuid, alias: "x".repeat(101) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(player.api.admin.servers.setAlias({ uuid, alias: "mijn.test" })).rejects.toThrow(/NOT_ADMIN/);
