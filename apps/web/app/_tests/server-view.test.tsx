@@ -139,3 +139,19 @@ describe("serverinstellingen", () => {
     expect(bodies.find((b) => b.path === "servers.reinstall")?.input).toEqual({ uuid: SITE });
   });
 });
+
+describe("alias verbergt het echte adres voor gebruikers", () => {
+  it("gebruiker: alleen de alias; admin: ook de poorten", async () => {
+    const server = { ...(await loadServer(GAME)), alias: "play.blokgenoten.test" };
+    const card = renderWithTrpc(<ServerCard server={server} />, { session: sessionFor("user"), locale: "en" });
+    expect((await screen.findByTestId("card-address")).textContent).toBe("play.blokgenoten.test");
+    expect(screen.getByTestId("card-address").getAttribute("title")).toBeNull();
+    card.unmount();
+    const user = renderWithTrpc(<ServerView server={server} />, { session: sessionFor("user"), locale: "en" });
+    await screen.findByText("Details");
+    expect(screen.queryByText("Ports")).toBeNull();
+    user.unmount();
+    renderWithTrpc(<ServerView server={server} />, { session: sessionFor("admin"), locale: "en" });
+    expect(await screen.findByText("Ports")).toBeTruthy();
+  });
+});

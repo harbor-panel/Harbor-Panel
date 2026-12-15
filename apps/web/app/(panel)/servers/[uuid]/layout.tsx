@@ -85,8 +85,8 @@ export default function ServerLayout({ children }: { children: ReactNode }) {
                 {(s.alias || s.primaryAddress) && (
                   <span data-tour="server-address" className="inline-flex flex-wrap items-center gap-x-2">
                     <CopyText value={(s.alias ?? s.primaryAddress)!} className="text-foreground" />
-                    {/* Met een alias staat het echte adres er klein naast. */}
-                    {s.alias && s.primaryAddress && <CopyText value={s.primaryAddress} className="text-xs" />}
+                    {/* Met een alias ziet alleen een beheerder het echte adres (klein ernaast). */}
+                    {s.alias && s.primaryAddress && me.data?.isAdmin && me.data.totpVerified && <CopyText value={s.primaryAddress} className="text-xs" />}
                   </span>
                 )}
                 <span className="basis-full sm:basis-auto">

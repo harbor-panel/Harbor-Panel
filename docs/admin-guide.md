@@ -222,7 +222,7 @@ MariaDB port is open to other machines. For a database shared between machines, 
 servers can reach.
 
 **Alias:** under **General › Alias** you set free text (for example `play.example.com`) that users see as the address of the server,
-on the cards and the server page. The real address stays visible next to it. The panel does not create DNS records for it.
+on the cards and the server page. Users no longer see the real address (IP and port); admins still do. The panel does not create DNS records for it.
 
 **Port protocol:** under **Network & access** every port has a choice TCP + UDP, TCP only or UDP only. A port that the template
 describes keeps the protocol of the template, and the Bedrock port stays UDP. The change works after a restart.

@@ -15,7 +15,7 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
   own node, as before) or a chosen set, for example an external host for a server on another machine. Unlinking a host keeps the
   existing databases. With more than one host the user picks one when creating a database.
 - An **alias** per server (admin, **General**): free text such as play.example.com that users see as the address of the server; the
-  real address stays visible next to it.
+  real address is then hidden from users (admins still see it).
 - Admins link a DNS zone to a user with **Link to user** on the zone page, and pick the owner by name when adding a zone (no user ID
   to type anymore).
 - Change the protocol of a port afterwards (TCP + UDP, TCP only or UDP only) under **Network & access**; it works after a restart.

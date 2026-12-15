@@ -2014,7 +2014,7 @@ export const en = {
   adminServer: {
     alias: {
       title: "Alias",
-      text: "Free text that users see as the address of this server, for example a domain like play.example.com. Leave empty for the normal address. The panel does not set up DNS for it.",
+      text: "Free text that users see as the address of this server, for example a domain like play.example.com. Users then no longer see the real address (admins do). Leave empty for the normal address. The panel does not set up DNS for it.",
       placeholder: "play.example.com",
       invalid: "One line, at most 100 characters.",
       real: (a: string) => `Real address: ${a}`,

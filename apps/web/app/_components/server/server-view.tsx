@@ -142,13 +142,14 @@ export function ServerView({ server }: { server: ServerDetail }) {
               <code className="font-mono">{server.shortId}</code>
             </Detail>
             <Detail label={t.server.type}>{server.type === "web" ? t.server.typeWeb : t.server.typeGame}</Detail>
-            <Detail label={t.server.node}>{server.node.fqdn}</Detail>
+            {(!server.alias || fullAdmin) && <Detail label={t.server.node}>{server.node.fqdn}</Detail>}
             <Detail label={t.server.owner}>{displayName(server.owner)}</Detail>
             <Detail label={t.server.cpuLimit}>{formatCpuLimit(server.limits.cpuPct)}</Detail>
             <Detail label={t.server.memory}>{formatMb(server.limits.ramMb)}</Detail>
             <Detail label={t.server.disk}>{server.limits.diskMb ? formatMb(server.limits.diskMb) : t.common.unlimited}</Detail>
             <Detail label={t.server.installed}>{server.installedAt ? formatDate(server.installedAt) : t.server.notYet}</Detail>
-            {server.allocations.length > 0 && (
+            {/* Met een alias is het echte adres verborgen voor gebruikers. */}
+            {server.allocations.length > 0 && (!server.alias || fullAdmin) && (
               <Detail label={t.server.ports} className="sm:col-span-2">
                 {fullAdmin && server.type === "game" && <AddPortButton server={server} compact className="float-right -mt-1" />}
                 {server.allocations.map((a) => `${a.ip}:${a.port}${a.primary ? ` ${t.server.primary}` : ""}${portSuffix(a, t)}`).join(", ")}

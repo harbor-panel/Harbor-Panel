@@ -2014,7 +2014,7 @@ export const nl: Dict = {
   adminServer: {
     alias: {
       title: "Alias",
-      text: "Vrije tekst die gebruikers als adres van deze server zien, bijvoorbeeld een domein als play.voorbeeld.nl. Leeg = het gewone adres. Het panel regelt hiervoor geen DNS.",
+      text: "Vrije tekst die gebruikers als adres van deze server zien, bijvoorbeeld een domein als play.voorbeeld.nl. Gebruikers zien het echte adres dan niet meer (beheerders wel). Leeg = het gewone adres. Het panel regelt hiervoor geen DNS.",
       placeholder: "play.voorbeeld.nl",
       invalid: "Eén regel, maximaal 100 tekens.",
       real: (a: string) => `Echt adres: ${a}`,
