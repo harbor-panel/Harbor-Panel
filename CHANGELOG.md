@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-15
+
 ### Added
 
 - Admins can add a port to a game server with a **+** next to its address: pick a free port of the node or create a new one. It is in
