@@ -1,5 +1,5 @@
 {
-  "id": "b999de47-2cc9-47cd-a946-2c3555b886d9",
+  "id": "d1b39e66-b2a9-4219-90ba-bfddb67ea3df",
   "prevId": "fd69fc71-7ed2-4af1-9ea4-13df2342a19e",
   "version": "7",
   "dialect": "postgresql",
@@ -11628,6 +11628,12 @@
         "suspended_reason": {
           "name": "suspended_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "crash_acknowledged_at": {
+          "name": "crash_acknowledged_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

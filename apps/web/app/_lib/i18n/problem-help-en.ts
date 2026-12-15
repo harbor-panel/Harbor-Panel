@@ -4,6 +4,8 @@ import type { ProblemCode } from "@panel/api";
 export const problemHelpEn = {
   crashed: (at: string, code: number | null) => `The server crashed (${at}${code !== null ? `, exit code ${code}` : ""}).`,
   stopped: "The server stopped because of a problem.",
+  acknowledge: "Got it",
+  acknowledgeHint: "Hide this message until the next crash.",
   unknown: "We do not recognise the cause. Look at the last lines in the console.",
   causes: {
     memory_limit: { title: "The server ran out of memory and the system stopped it.", fix: "Give the server more RAM, or use fewer plugins, mods or players." },

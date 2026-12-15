@@ -4,6 +4,8 @@ import type { problemHelpEn } from "./problem-help-en";
 export const problemHelpNl: typeof problemHelpEn = {
   crashed: (at, code) => `De server is gecrasht (${at}${code !== null ? `, exitcode ${code}` : ""}).`,
   stopped: "De server is gestopt door een probleem.",
+  acknowledge: "Gezien",
+  acknowledgeHint: "Verberg deze melding tot de volgende crash.",
   unknown: "We herkennen de oorzaak niet. Bekijk de laatste regels in de console.",
   causes: {
     memory_limit: { title: "Het geheugen was op en het systeem stopte de server.", fix: "Geef de server meer RAM, of gebruik minder plugins, mods of spelers." },

@@ -423,6 +423,8 @@ export const servers = pgTable("servers", {
   bedrockAllocationId: integer("bedrock_allocation_id"),
   suspendedAt: ts("suspended_at"),
   suspendedReason: text("suspended_reason"),
+  /** Crashmelding op de serverpagina gezien (servers.acknowledgeCrash): crashes van vóór dit moment tonen niet meer. */
+  crashAcknowledgedAt: ts("crash_acknowledged_at"),
   domainsAllowed: boolean("domains_allowed").notNull().default(false),
   /** Webterminal/SSH-shell toegestaan (admin; globaal: setting terminal_enabled). Nieuwe servers: uit tot een admin hem aanzet. */
   terminalAllowed: boolean("terminal_allowed").notNull().default(false),
