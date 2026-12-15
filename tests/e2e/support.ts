@@ -56,7 +56,7 @@ export async function setSession(context: BrowserContext, cookie: string) {
  * stappen, versie 1000). 13-onboarding.spec.ts test de rondleiding zelf en zet hem daar weer terug.
  */
 export async function skipTours(api: ReturnType<typeof client>, admin = false) {
-  for (const tour of admin ? (["user", "admin"] as const) : (["user"] as const)) await api.account.saveTour.mutate({ tour, version: 1000, status: "skipped" });
+  for (const tour of admin ? (["user", "admin", "server", "admin-server"] as const) : (["user", "server"] as const)) await api.account.saveTour.mutate({ tour, version: 1000, status: "skipped" });
 }
 
 export async function asUser(context: BrowserContext, discordId = USER.id, name = USER.name, opts: { tour?: boolean } = {}) {
