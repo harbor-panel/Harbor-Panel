@@ -46,6 +46,29 @@ describe("gebruiker: databaseserver kiezen", () => {
     fireEvent.click(screen.getByRole("button", { name: /Create/ }));
     await waitFor(() => expect(inputs(bodies, "databases.create")).toEqual([{ uuid: SMP, name: "shop", hostId: 2 }]));
   });
+  it("verplaatsen naar een andere gekoppelde host", async () => {
+    const one = { id: 7, serverUuid: SMP, hostId: 1, hostName: "mariadb", host: "203.0.113.10", port: 3306, name: "s8f6c1a2e_shop", username: "u8f6c1a2e_ab", password: "pw-123456", adminerUrl: null };
+    const hosts = withHosts([{ id: 1, name: "mariadb", isDefault: true }, { id: 2, name: "extern", isDefault: false }]);
+    const { bodies } = renderWithTrpc(<DatabaseManager uuid={SMP} />, {
+      session: sessionFor("admin"),
+      locale: "en",
+      patch: (m) => {
+        hosts(m);
+        (m.databases as { list: unknown }).list = () => [one];
+      },
+    });
+    fireEvent.click(await screen.findByTestId("db-move"));
+    const sel = screen.getByTestId("db-move-host") as HTMLSelectElement;
+    expect([...sel.options].map((o) => o.textContent)).toEqual(["extern"]);
+    expect(screen.getByTestId("db-move-confirm").textContent).toContain("stopped while copying");
+    fireEvent.click(screen.getByTestId("db-move-run"));
+    await waitFor(() => expect(inputs(bodies, "databases.move")).toEqual([{ id: 7, hostId: 2 }]));
+  });
+  it("één host: geen verplaatsknop", async () => {
+    renderWithTrpc(<DatabaseManager uuid={SMP} />, { session: sessionFor("admin"), locale: "en", patch: (m) => (withHosts([{ id: 1, name: "mariadb", isDefault: true }])(m), ((m.databases as { list: unknown }).list = () => [{ id: 7, serverUuid: SMP, hostId: 1, hostName: "mariadb", host: "h", port: 3306, name: "s_x", username: "u_x", password: "p", adminerUrl: null }])) });
+    await screen.findByTestId("database-card");
+    expect(screen.queryByTestId("db-move")).toBeNull();
+  });
   it("geen host gekoppeld: uitleg en geen knop", async () => {
     renderWithTrpc(<DatabaseManager uuid={SMP} />, { session: sessionFor("admin"), locale: "en", patch: withHosts([]) });
     await screen.findByTestId("db-no-hosts");

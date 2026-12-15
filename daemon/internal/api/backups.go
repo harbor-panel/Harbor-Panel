@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"panel/daemon/internal/backup"
 	"panel/daemon/internal/server"
@@ -27,6 +28,32 @@ type Backups interface {
 	ResticForget(ctx context.Context, sv *server.Server, req backup.ResticForgetRequest) error
 	// StartResticCheck: hersteltest van de repository (restic check + proefherstel); ErrBusy als er al een loopt.
 	StartResticCheck(sv *server.Server, backupID int, req backup.ResticCheckRequest) error
+	// MoveDatabase: database naar een andere host kopiëren (synchroon; de server staat zolang uit).
+	MoveDatabase(ctx context.Context, sv *server.Server, req backup.MoveDatabaseRequest) error
+}
+
+// moveDatabase: POST /api/servers/{uuid}/databases/move. Synchroon: 204 als de kopie in het doel staat.
+func (a *API) moveDatabase(w http.ResponseWriter, r *http.Request, s *server.Server) {
+	if a.backups == nil {
+		writeErr(w, http.StatusNotImplemented, "not_implemented", "backups are not enabled")
+		return
+	}
+	var req backup.MoveDatabaseRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Hour)
+	defer cancel()
+	if err := a.backups.MoveDatabase(ctx, s, req); err != nil {
+		var se *server.StateError
+		if errors.As(err, &se) {
+			writeErr(w, http.StatusConflict, "conflict", err.Error())
+			return
+		}
+		backupErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // SetBackups koppelt de backup-service (zonder: 501).

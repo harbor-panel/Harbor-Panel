@@ -7,6 +7,7 @@ import { getDb, schema } from "../db";
 import { assertHostNode } from "../node-role";
 import { decrypt, encrypt, randomToken } from "../lib/crypto";
 import { createDatabase, dropDatabase, setPassword, testHost } from "../lib/mariadb";
+import { call, daemonFor } from "../daemon";
 import { apiKeyOf } from "../apikey";
 import { isFullAdmin, requireServer, type ServerAccess } from "../servers-data";
 import { issueToken, pmaAccess, pmaEnabled, pmaHasAccess } from "../pma";
@@ -160,6 +161,43 @@ export const databases: Implementation["databases"] = {
   hosts: async ({ input, ctx }) => {
     const a = await requireServer(ctx, input.uuid, "database.manage");
     return (await allowedHosts(a.bundle.server, a.bundle.node.id)).map((h, i) => ({ id: h.id, name: h.name, isDefault: i === 0 }));
+  },
+
+  move: async ({ input, ctx }) => {
+    const r = await databaseById(ctx, input.id, true);
+    const b = r.a.bundle;
+    if (input.hostId === r.h.id) throw new TRPCError({ code: "BAD_REQUEST", message: "DATABASE_SAME_HOST" });
+    const to = (await allowedHosts(b.server, b.node.id)).find((h) => h.id === input.hostId);
+    if (!to) {
+      const [exists] = await getDb().select({ id: schema.databaseHosts.id }).from(schema.databaseHosts).where(eq(schema.databaseHosts.id, input.hostId));
+      throw exists ? new TRPCError({ code: "FORBIDDEN", message: "DATABASE_HOST_NOT_ALLOWED" }) : new TRPCError({ code: "NOT_FOUND", message: "DATABASE_HOST_NOT_FOUND" });
+    }
+    const [dup] = await getDb().select({ id: schema.databases.id }).from(schema.databases).where(and(eq(schema.databases.hostId, to.id), eq(schema.databases.name, r.d.name)));
+    if (dup) throw new TRPCError({ code: "CONFLICT", message: "DATABASE_EXISTS" });
+    const password = decrypt(r.d.passwordEnc);
+    // Leeg doel met dezelfde naam, gebruiker en wachtwoord; de daemon kopieert er de inhoud in.
+    try {
+      await createDatabase(to, r.d.name, r.d.username, password);
+    } catch (e) {
+      if ((e as { errno?: number }).errno === 1007) throw new TRPCError({ code: "CONFLICT", message: "DATABASE_EXISTS" });
+      throw mariaError(e);
+    }
+    const cred = (h: HostRow) => ({ name: r.d.name, host: h.host, port: h.port, username: r.d.username, password });
+    try {
+      await call(() => daemonFor(b.node).moveDatabase(b.server.uuid, { from: cred(r.h), to: cred(to) }));
+    } catch (e) {
+      await dropDatabase(to, r.d.name, r.d.username).catch(() => {});
+      throw e;
+    }
+    const [row] = await getDb().update(schema.databases).set({ hostId: to.id }).where(eq(schema.databases.id, r.d.id)).returning();
+    // De bron pas na de omzetting weg; lukt dat niet, dan blijft er een kopie staan (gelogd), de site gebruikt al het doel.
+    let sourceDropped = true;
+    await dropDatabase(r.h, r.d.name, r.d.username).catch((e: unknown) => {
+      sourceDropped = false;
+      console.warn(`[databases] move: dropping ${r.d.name} on ${r.h.name} failed:`, (e as Error).message);
+    });
+    await logActivity({ action: "server.database.move", userId: ctx.session!.userId, serverId: b.server.id, metadata: { name: r.d.name, from: r.h.name, to: to.name, sourceDropped }, ip: ctx.ip, ctx });
+    return toDatabase(row!, to, r.uuid);
   },
 
   resetPassword: async ({ input, ctx }) => {

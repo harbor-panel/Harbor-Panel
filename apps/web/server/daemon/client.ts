@@ -281,6 +281,10 @@ export class DaemonClient {
   }
 
   // ---------- backups ----------
+  /** Database naar een andere host kopiëren (synchroon; de server staat zolang uit). */
+  moveDatabase(uuid: string, body: DaemonSchemas["MoveDatabaseRequest"], timeoutMs = 2 * 3600_000) {
+    return this.request<void>("POST", `/api/servers/${uuid}/databases/move`, body, timeoutMs);
+  }
   createBackup(uuid: string, body: DaemonBackupRequest) {
     return this.request<void>("POST", `/api/servers/${uuid}/backups`, body, 30_000);
   }

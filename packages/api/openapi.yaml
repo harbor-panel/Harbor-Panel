@@ -1324,6 +1324,30 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/servers/{uuid}/databases/move:
+    parameters: [{ $ref: "#/components/parameters/Uuid" }]
+    post:
+      tags: [backups]
+      operationId: moveDatabase
+      summary: Een database van de server naar een andere host kopiëren (synchroon)
+      description: |
+        `mariadb-dump` van `from` en daarna inladen in `to`, elk in een tijdelijke container met de MariaDB-tools
+        (`panel.role=install`, naam `panel-<uuid>-dbtool-<hex>`, netwerk `panel-site-<uuid>`, met een tijdelijke
+        egress-uitzondering voor een externe host), met de eigen gebruiker van elke database. `to` moet al bestaan
+        (het panel maakt hem vooraf aan en verwijdert hem bij een fout). De server staat zolang uit en start daarna weer
+        als hij draaide. 204 zodra de kopie in `to` staat; de bron blijft ongemoeid.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveDatabaseRequest" }
+      responses:
+        "204": { description: Gekopieerd }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/servers/{uuid}/deploy:
     parameters: [{ $ref: "#/components/parameters/Uuid" }]
     post:
@@ -5113,6 +5137,13 @@ components:
         port: { type: integer }
         username: { type: string }
         password: { type: string }
+
+    MoveDatabaseRequest:
+      type: object
+      required: [from, to]
+      properties:
+        from: { $ref: "#/components/schemas/DatabaseCredentials" }
+        to: { $ref: "#/components/schemas/DatabaseCredentials" }
 
     BackupRequest:
       type: object

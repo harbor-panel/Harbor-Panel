@@ -60,6 +60,9 @@ export class FakeDaemon {
   dbAvailable = true;
   dbDumpFails = false;
   dbImportFails = false;
+  /** POST /api/servers/{uuid}/databases/move: laatste verzoeken, en of het mislukt (500). */
+  readonly dbMoves: { uuid: string; from: { name: string; host: string; port: number; username: string; password: string }; to: { name: string; host: string; port: number; username: string; password: string } }[] = [];
+  dbMoveFails = false;
   /** GET /api/stats bestaat (false = oudere daemon: 404). */
   statsBatch = true;
   /** Meting per server voor /stats en /api/stats (standaard vaste waarden). */
@@ -185,6 +188,8 @@ export class FakeDaemon {
     this.dbAvailable = true;
     this.dbDumpFails = false;
     this.dbImportFails = false;
+    this.dbMoves.length = 0;
+    this.dbMoveFails = false;
     this.statsBatch = true;
     this.statsFor = null;
     this.execResult = { exit_code: 0, output: "", truncated: false, timed_out: false, duration_ms: 5 };
@@ -283,6 +288,13 @@ export class FakeDaemon {
       } catch (e) {
         return send(500, { error: "db_error", message: String(e) });
       }
+      return send(204);
+    }
+    const mv = /^\/api\/servers\/([0-9a-f-]{36})\/databases\/move$/.exec(path);
+    if (mv && r.method === "POST") {
+      if (this.dbMoveFails) return send(500, { error: "internal", message: "loading into x: exit code 1" });
+      const b = r.body as (typeof this.dbMoves)[number];
+      this.dbMoves.push({ uuid: mv[1]!, from: b.from, to: b.to });
       return send(204);
     }
     const dm = /^\/api\/db\/(status|databases)(?:\/([A-Za-z0-9_]+)(?:\/(password|dump|import))?)?$/.exec(path);

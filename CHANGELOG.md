@@ -6,6 +6,13 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- **Move a database** to another database host linked to the server (Databases › **Move**), also to or from an external host. The
+  daemon copies it with the MariaDB tools in a short-lived container on the server's own network, with the server stopped; name,
+  user and password stay the same and the old copy is removed afterwards. New daemon endpoint `POST /api/servers/{uuid}/databases/move`:
+  nodes need the new daemon (update them under Admin › Nodes).
+
 ## [0.15.6] - 2026-12-15
 
 ### Added

@@ -1152,6 +1152,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{uuid}/databases/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: components["parameters"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Een database van de server naar een andere host kopiëren (synchroon)
+         * @description `mariadb-dump` van `from` en daarna inladen in `to`, elk in een tijdelijke container met de MariaDB-tools
+         *     (`panel.role=install`, naam `panel-<uuid>-dbtool-<hex>`, netwerk `panel-site-<uuid>`, met een tijdelijke
+         *     egress-uitzondering voor een externe host), met de eigen gebruiker van elke database. `to` moet al bestaan
+         *     (het panel maakt hem vooraf aan en verwijdert hem bij een fout). De server staat zolang uit en start daarna weer
+         *     als hij draaide. 204 zodra de kopie in `to` staat; de bron blijft ongemoeid.
+         */
+        post: operations["moveDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{uuid}/deploy": {
         parameters: {
             query?: never;
@@ -4258,6 +4284,10 @@ export interface components {
             username: string;
             password: string;
         };
+        MoveDatabaseRequest: {
+            from: components["schemas"]["DatabaseCredentials"];
+            to: components["schemas"]["DatabaseCredentials"];
+        };
         BackupRequest: {
             backup_id: number;
             s3: components["schemas"]["S3Credentials"];
@@ -6320,6 +6350,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    moveDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: components["parameters"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveDatabaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Gekopieerd */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

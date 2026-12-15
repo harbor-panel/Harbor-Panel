@@ -703,6 +703,12 @@ export const contract = {
     create: mutation("user", server.extend({ name: z.string().regex(/^[a-zA-Z0-9_]{1,48}$/), hostId: s.Id.nullable().default(null) }), s.Database),
     /** Hosts waarop deze server databases mag maken (admin stelt dat in met admin.servers.setDatabaseHosts). Recht `database.manage`. */
     hosts: query("user", server, z.array(s.ServerDatabaseHostChoice)),
+    /**
+     * Database naar een andere toegestane host (`databases.hosts`) verplaatsen via de daemon: zelfde naam, gebruiker en
+     * wachtwoord, alleen de host verandert. De server staat zolang uit. Daarna is de oude database weg. FORBIDDEN
+     * `DATABASE_HOST_NOT_ALLOWED`, BAD_REQUEST `DATABASE_SAME_HOST`, CONFLICT `DATABASE_EXISTS` (naam bestaat al op het doel).
+     */
+    move: mutation("user", byId.extend({ hostId: s.Id }), s.Database),
     resetPassword: mutation("user", byId, s.Database),
     delete: mutation("user", byId, s.Ok),
     /** Zijbalk: tonen we phpMyAdmin, welke database-hosts staan erin, en zijn er databases (externe hosts) die er niet in komen? */

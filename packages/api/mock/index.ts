@@ -942,6 +942,14 @@ export function createMock(): Implementation {
         databases.push(x);
         return x;
       },
+      move: ({ input }) => {
+        const x = databases.find((y) => y.id === input.id) ?? notFound("database");
+        if (x.hostId === input.hostId) throw new TRPCError({ code: "BAD_REQUEST", message: "DATABASE_SAME_HOST" });
+        if (!(db.dbHostLinks.get(x.serverUuid) ?? [1]).includes(input.hostId)) throw new TRPCError({ code: "FORBIDDEN", message: "DATABASE_HOST_NOT_ALLOWED" });
+        const h = MOCK_DB_HOSTS.find((y) => y.id === input.hostId)!;
+        Object.assign(x, { hostId: h.id, hostName: h.name, host: h.host, port: h.port });
+        return x;
+      },
       resetPassword: ({ input }) => {
         const x = databases.find((y) => y.id === input.id) ?? notFound("database");
         x.password = "nieuw-mock-password";

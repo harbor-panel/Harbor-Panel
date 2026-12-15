@@ -1,0 +1,93 @@
+/** databases.move: database naar een andere toegestane host via de daemon (MariaDB zelf nagebootst). */
+import { desc, eq } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getDb, schema } from "./db";
+import { decrypt, encrypt } from "./lib/crypto";
+import { OWNER, useHarness, type TestUser } from "./test/harness";
+
+const maria = vi.hoisted(() => ({ created: [] as string[], dropped: [] as string[], exists: new Set<string>() }));
+vi.mock("./lib/mariadb", async (orig) => ({
+  ...(await orig<typeof import("./lib/mariadb")>()),
+  createDatabase: async (h: { host: string }, db: string) => {
+    const key = `${h.host}/${db}`;
+    if (maria.exists.has(key)) throw Object.assign(new Error("exists"), { errno: 1007 });
+    maria.exists.add(key);
+    maria.created.push(key);
+  },
+  dropDatabase: async (h: { host: string }, db: string) => {
+    maria.exists.delete(`${h.host}/${db}`);
+    maria.dropped.push(`${h.host}/${db}`);
+  },
+}));
+
+const h = useHarness();
+let admin: TestUser, player: TestUser, helper: TestUser;
+let uuid = "", serverId = 0, localId = 0, extId = 0, otherId = 0;
+
+beforeAll(async () => {
+  admin = await h.user({ discordId: OWNER, name: "eigenaar", admin: true, totp: true });
+  player = await h.user({ discordId: "295000000000000001", name: "speler" });
+  helper = await h.user({ discordId: "295000000000000002", name: "helper" });
+  uuid = (
+    await admin.api.admin.servers.create({
+      name: "Db", ownerId: player.id, nodeId: h.localNodeId, templateId: await h.templateId("testgame"),
+      limits: { cpuPct: 100, ramMb: 512, swapMb: 0, diskMb: 1024 }, allocationIds: [await h.allocation(25720)], variables: {}, startOnInstall: false,
+    })
+  ).uuid;
+  serverId = (await getDb().select().from(schema.servers).where(eq(schema.servers.uuid, uuid)))[0]!.id;
+  const host = (name: string, addr: string, port: number) =>
+    getDb().insert(schema.databaseHosts).values({ name, host: addr, port, adminUser: "root", adminPasswordEnc: encrypt("root-pw"), nodeId: null }).returning().then((r) => r[0]!.id);
+  localId = await host("een", "db1.test", 3306);
+  extId = await host("twee", "db2.test", 3307);
+  otherId = await host("drie", "db3.test", 3306);
+  await admin.api.admin.servers.setDatabaseHosts({ uuid, custom: true, hostIds: [localId, extId] });
+});
+
+beforeEach(() => {
+  maria.created.length = 0;
+  maria.dropped.length = 0;
+});
+
+describe("databases.move", () => {
+  it("kopieert via de daemon naar de nieuwe host; zelfde naam, gebruiker en wachtwoord; de bron is daarna weg", async () => {
+    const d = await player.api.databases.create({ uuid, name: "shop", hostId: localId });
+    expect(d.hostId).toBe(localId);
+    const moved = await player.api.databases.move({ id: d.id, hostId: extId });
+    expect(moved).toMatchObject({ id: d.id, hostId: extId, hostName: "twee", host: "db2.test", port: 3307, name: d.name, username: d.username, password: d.password });
+    expect(h.daemon.dbMoves).toEqual([
+      { uuid, from: { name: d.name, host: "db1.test", port: 3306, username: d.username, password: d.password }, to: { name: d.name, host: "db2.test", port: 3307, username: d.username, password: d.password } },
+    ]);
+    expect(maria.created).toEqual([`db1.test/${d.name}`, `db2.test/${d.name}`]);
+    expect(maria.dropped).toEqual([`db1.test/${d.name}`]);
+    const [row] = await getDb().select().from(schema.databases).where(eq(schema.databases.id, d.id));
+    expect(row!.hostId).toBe(extId);
+    expect(decrypt(row!.passwordEnc)).toBe(d.password);
+    const [log] = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "server.database.move")).orderBy(desc(schema.activityLog.id)).limit(1);
+    expect(log!.metadata).toEqual({ name: d.name, from: "een", to: "twee", sourceDropped: true });
+    await player.api.databases.delete({ id: d.id });
+  });
+
+  it("weigert: zelfde host, niet gekoppelde host, naam bestaat al, zonder recht; daemonfout ruimt het doel op", async () => {
+    const d = await player.api.databases.create({ uuid, name: "forum", hostId: localId });
+    await expect(player.api.databases.move({ id: d.id, hostId: localId })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "DATABASE_SAME_HOST" });
+    await expect(player.api.databases.move({ id: d.id, hostId: otherId })).rejects.toMatchObject({ code: "FORBIDDEN", message: "DATABASE_HOST_NOT_ALLOWED" });
+    await expect(player.api.databases.move({ id: d.id, hostId: 999_999 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(helper.api.databases.move({ id: d.id, hostId: extId })).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // De naam bestaat al op het doel (bv. dezelfde MariaDB onder een andere naam): niets aangeraakt.
+    maria.exists.add(`db2.test/${d.name}`);
+    await expect(player.api.databases.move({ id: d.id, hostId: extId })).rejects.toMatchObject({ code: "CONFLICT", message: "DATABASE_EXISTS" });
+    expect(maria.dropped).toEqual([]);
+    maria.exists.delete(`db2.test/${d.name}`);
+
+    // De daemon faalt: het nieuwe doel weer weg, de database blijft op de oude host.
+    h.daemon.dbMoveFails = true;
+    await expect(player.api.databases.move({ id: d.id, hostId: extId })).rejects.toThrow();
+    h.daemon.dbMoveFails = false;
+    expect(maria.dropped).toEqual([`db2.test/${d.name}`]);
+    expect(maria.exists.has(`db1.test/${d.name}`)).toBe(true);
+    const [row] = await getDb().select().from(schema.databases).where(eq(schema.databases.id, d.id));
+    expect(row!.hostId).toBe(localId);
+    expect(serverId).toBeGreaterThan(0);
+  });
+});

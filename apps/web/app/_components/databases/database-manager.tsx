@@ -1,5 +1,5 @@
 "use client";
-import { Database as DbIcon, Eye, EyeOff, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Database as DbIcon, Eye, EyeOff, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Database } from "@panel/api";
@@ -147,7 +147,17 @@ function Field({ label, value, secret }: { label: string; value: string; secret?
 function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
   const utils = trpc.useUtils();
   const t = useT();
-  const [confirm, setConfirm] = useState<null | "reset" | "delete">(null);
+  const [confirm, setConfirm] = useState<null | "reset" | "delete" | "move">(null);
+  const hosts = trpc.databases.hosts.useQuery({ uuid }, { staleTime: 60_000 });
+  const targets = (hosts.data ?? []).filter((h) => h.id !== db.hostId);
+  const [target, setTarget] = useState<number | null>(null);
+  const move = trpc.databases.move.useMutation({
+    onSuccess: (next) => {
+      setConfirm(null);
+      utils.databases.list.setData({ uuid }, (cur) => cur?.map((d) => (d.id === next.id ? next : d)));
+      void utils.databases.list.invalidate({ uuid });
+    },
+  });
   const reset = trpc.databases.resetPassword.useMutation({
     onSuccess: (next) => {
       setConfirm(null);
@@ -204,6 +214,26 @@ function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
                 {t.common.cancel}
               </Button>
             </>
+          ) : confirm === "move" && targets.length > 0 ? (
+            <div className="w-full space-y-2 rounded-lg border border-border p-3" data-testid="db-move-confirm">
+              <p className="text-sm text-muted-foreground">{t.databases.moveText}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select aria-label={t.databases.moveTo} value={target ?? targets[0]!.id} onChange={(e) => setTarget(Number(e.target.value))} className="w-auto" data-testid="db-move-host">
+                  {targets.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
+                  ))}
+                </Select>
+                <Button size="sm" onClick={() => move.mutate({ id: db.id, hostId: target && targets.some((h) => h.id === target) ? target : targets[0]!.id })} disabled={move.isPending} data-testid="db-move-run">
+                  {move.isPending && <Spinner />} {t.databases.move}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirm(null)} disabled={move.isPending}>
+                  {t.common.cancel}
+                </Button>
+              </div>
+              {move.isPending && <p className="text-xs text-muted-foreground">{t.databases.moving}</p>}
+            </div>
           ) : confirm === "delete" ? (
             <>
               <span className="text-sm text-destructive">{t.databases.deleteWarn}</span>
@@ -219,13 +249,18 @@ function DatabaseCard({ uuid, db }: { uuid: string; db: Database }) {
               <Button size="sm" variant="outline" onClick={() => setConfirm("reset")}>
                 <KeyRound /> {t.databases.resetPassword}
               </Button>
+              {targets.length > 0 && (
+                <Button size="sm" variant="outline" onClick={() => (setTarget(null), setConfirm("move"))} data-testid="db-move">
+                  <ArrowRightLeft /> {t.databases.move}
+                </Button>
+              )}
               <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirm("delete")}>
                 <Trash2 /> {t.common.delete}
               </Button>
             </>
           )}
         </div>
-        {[reset.error, del.error].filter(Boolean).map((e, i) => (
+        {[reset.error, del.error, move.error].filter(Boolean).map((e, i) => (
           <p key={i} className="text-sm text-destructive">
             {errorText(e)}
           </p>
