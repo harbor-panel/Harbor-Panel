@@ -3,7 +3,7 @@
 # mounted read-only. Authentication is done by Caddy (forward_auth to the panel, mailbox address + password); Radicale
 # only trusts X-Remote-User (auth type http_x_remote_user) and is only reachable on the internal network of Caddy and
 # the panel (no published port).
-FROM alpine:3.24
+FROM alpine:3.25
 RUN set -eux; \
     apk upgrade --no-cache; \
     apk add --no-cache radicale py3-defusedxml ca-certificates tzdata; \
