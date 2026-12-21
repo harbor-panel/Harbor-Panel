@@ -2,7 +2,7 @@
 # Official image plus: a DKIM key directory owned by rspamd (volume mail-dkim takes over the owner) and an
 # entrypoint that points the resolver at the Unbound container (blacklists refuse public resolvers).
 # Configuration: deploy/mail/rspamd/local.d read-only on /etc/rspamd/local.d.
-FROM rspamd/rspamd:4.3.1
+FROM rspamd/rspamd:4.3.3
 USER root
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
