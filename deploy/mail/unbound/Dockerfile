@@ -1,7 +1,7 @@
 # Unbound: small recursive resolver for Rspamd (compose profile `mail`). Build context: deploy/mail.
 # Alpine: no Python, SQLite or OpenSSL tools in the image. The paths in unbound.conf are the Debian ones, so an
 # existing configuration keeps working.
-FROM alpine:3.24
+FROM alpine:3.25
 RUN set -eux; \
     apk upgrade --no-cache; \
     apk add --no-cache unbound dns-root-hints dnssec-root ca-certificates; \
