@@ -1597,6 +1597,8 @@ export const nl: Dict = {
         description: "Laat deze node achter een bestaande Nginx Proxy Manager draaien: NPM houdt poort 80/443 en de certificaten, en het panel beheert daar de proxy hosts voor alle domeinen op deze node (node-domein, websites, game-domeinen met HTTP, en op de lokale node het paneldomein). Proxy hosts die het panel niet zelf maakte worden nooit gewijzigd of verwijderd.",
         badge: "Achter NPM",
         enable: "Achter Nginx Proxy Manager draaien",
+        joinHint: "Voor een machine waar Nginx Proxy Manager poort 80/443 al gebruikt. Het installcommando zet de node er dan meteen achter. De verbinding testen kan op de pagina van de node zodra hij online is.",
+        required: "Vul de NPM-beheer-URL, gebruiker en wachtwoord in (en het Cloudflare-API-token bij de DNS-challenge).",
         disable: "Terug naar eigen poort 80/443",
         relayNote: "Deze node laat zijn HTTP(S) via een relay-node lopen. Zet de relay eerst uit om Nginx Proxy Manager te gebruiken.",
         url: "NPM-beheer-URL",

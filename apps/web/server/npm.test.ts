@@ -165,6 +165,27 @@ describe("Nginx Proxy Manager", () => {
     expect(r).toMatchObject({ http_mode: "npm", supports_domains: true, public_port: 443 });
   });
 
+  it("createJoin met npm: meteen achter NPM, geheimen versleuteld en niet in antwoord of log", async () => {
+    const j = await admin.api.admin.nodes.createJoin({ name: "node5", fqdn: "node5.test", npm: { ...settings, ssl: "cloudflare", cloudflareToken: "cf-join-token" } });
+    expect(j.node).toMatchObject({ httpMode: "npm", supportsDomains: true, publicPort: 443 });
+    const row = await nodeRow(j.node.id);
+    expect(decryptPw(row)).toBe("npm-good");
+    expect(decrypt(row.npmCloudflareTokenEnc!)).toBe("cf-join-token");
+    const logs = await getDb().select().from(schema.activityLog).where(eq(schema.activityLog.action, "admin.node.create"));
+    for (const secret of ["npm-good", "cf-join-token"]) expect(JSON.stringify([j, row, logs])).not.toContain(secret);
+    expect(await exchangeJoinCode(j.joinCommand.split(" ").at(-1)!, "203.0.113.45")).toMatchObject({ http_mode: "npm" });
+  });
+
+  it("createJoin met ongeldige npm-combinatie: geweigerd, geen node aangemaakt", async () => {
+    const { password: _p, ...noPw } = settings;
+    const base = { name: "node6", fqdn: "node6.test" };
+    await expect(admin.api.admin.nodes.createJoin({ ...base, npm: noPw })).rejects.toMatchObject({ message: "NPM_PASSWORD_REQUIRED" });
+    await expect(admin.api.admin.nodes.createJoin({ ...base, npm: { ...settings, ssl: "cloudflare" } })).rejects.toMatchObject({ message: "CLOUDFLARE_TOKEN_REQUIRED" });
+    await expect(admin.api.admin.nodes.createJoin({ ...base, supportsDomains: false, npm: settings })).rejects.toMatchObject({ message: expect.stringMatching(/^NPM_NOT_ALLOWED/) });
+    await expect(admin.api.admin.nodes.createJoin({ ...base, httpRelayNodeId: h.localNodeId, npm: settings })).rejects.toMatchObject({ message: expect.stringMatching(/^NPM_NOT_ALLOWED/) });
+    expect((await admin.api.admin.nodes.list()).map((n) => n.name)).not.toContain("node6");
+  });
+
   it("panel-machine: NPM_* uit panel.env één keer overnemen op de lokale node; uitzetten in het panel blijft gelden", async () => {
     Object.assign(process.env, { NPM_URL: "http://127.0.0.1:81", NPM_EMAIL: "seed@panel.test", NPM_PASSWORD: "seed-password" });
     resetEnv();

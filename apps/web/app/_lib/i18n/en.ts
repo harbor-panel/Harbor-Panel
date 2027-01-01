@@ -1597,6 +1597,8 @@ export const en = {
         description: "Run this node behind an existing Nginx Proxy Manager: NPM keeps ports 80/443 and the certificates, and the panel manages the proxy hosts there for every domain on this node (node domain, websites, game domains with HTTP, and the panel domain on the local node). Proxy hosts that the panel did not create are never changed or removed.",
         badge: "Behind NPM",
         enable: "Run behind Nginx Proxy Manager",
+        joinHint: "For a machine where Nginx Proxy Manager already uses ports 80/443. The install command then sets the node up behind it right away. You can test the connection on the node page once the node is online.",
+        required: "Fill in the NPM admin URL, user and password (and the Cloudflare API token for the DNS challenge).",
         disable: "Back to own ports 80/443",
         relayNote: "This node runs its HTTP(S) through a relay node. Switch the relay off first to use Nginx Proxy Manager.",
         url: "NPM admin URL",

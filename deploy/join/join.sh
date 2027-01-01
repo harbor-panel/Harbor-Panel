@@ -1519,7 +1519,7 @@ else
   note "Open the game ports of this node (the allocation range from the panel) in your firewall."
 fi
 [ "$HTTP_MODE" = relay ] && note "HTTP(S) runs through the relay node: ports 80/443 of this machine are not used. Game ports and SFTP ($SFTP_PORT) stay here."
-[ "$HTTP_MODE" = npm ] && note "Behind Nginx Proxy Manager: Caddy listens on $(sed -n 's/^NPM_CADDY_ADDR=//p' "$ENV_FILE") without TLS. Set the NPM login in the panel (Admin > Nodes > this node > Nginx Proxy Manager)."
+[ "$HTTP_MODE" = npm ] && note "Behind Nginx Proxy Manager: Caddy listens on $(sed -n 's/^NPM_CADDY_ADDR=//p' "$ENV_FILE") without TLS. If you have not set the NPM login yet, do so in the panel (Admin > Nodes > this node > Nginx Proxy Manager)."
 if [ "$DNS_SEC" = 1 ]; then
   note "Secondary nameserver: the daemon enrolls this node with the panel and starts Knot DNS on port 53 (UDP and TCP)."
   note "Firewall: allow 53/udp and 53/tcp from anywhere (resolvers all over the internet ask this server), also in the firewall of your provider. Outgoing TCP 53 to the panel machine is needed for the zone transfers."

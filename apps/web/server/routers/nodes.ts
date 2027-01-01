@@ -12,7 +12,7 @@ import { cloudflareFor, issueJoinCode, joinCommand, joinStatus, nodeDnsPreview, 
 import { nodeReachability } from "../join-checks";
 import { nodeById, nodeOut, parsePorts } from "./admin";
 import { assertRelayCandidate, newRelaySecret, pokeRelay, relayStatus, setHttpRelay } from "../relay";
-import { npmStatus, pokeNpm, setNpm, testNpm } from "../npm";
+import { notAllowed as npmNotAllowed, npmColumns, npmLogMeta, npmStatus, pokeNpm, setNpm, testNpm } from "../npm";
 
 type NodeRow = typeof schema.nodes.$inferSelect;
 const ok = { ok: true as const };
@@ -69,9 +69,7 @@ export const nodeMutations: Pick<Implementation["admin"]["nodes"], "create" | "u
   setNpm: async ({ input, ctx }) => {
     const n = await nodeById(input.id);
     const row = await setNpm(n, input.settings);
-    // Nooit geheimen in het activiteitenlog.
-    const meta = input.settings ? { url: input.settings.url, email: input.settings.email, ssl: input.settings.ssl, forceSsl: input.settings.forceSsl, forwardHost: input.settings.forwardHost, forwardPort: input.settings.forwardPort, passwordChanged: !!input.settings.password } : null;
-    await logActivity({ action: "admin.node.npm", userId: ctx.session!.userId, metadata: { id: n.id, npm: meta }, ip: ctx.ip, ctx });
+    await logActivity({ action: "admin.node.npm", userId: ctx.session!.userId, metadata: { id: n.id, npm: npmLogMeta(input.settings) }, ip: ctx.ip, ctx });
     void pokeNpm(row);
     return npmStatus(row);
   },
@@ -89,9 +87,9 @@ export const nodeMutations: Pick<Implementation["admin"]["nodes"], "create" | "u
   relayStatus: async ({ input }) => relayStatus(await nodeById(input.id)),
 
   createJoin: async ({ input: raw, ctx }) => {
-    // Alleen DNS: geen domeinen (de daemon serveert zelf https op public_port), geen allocaties, geen relay.
+    // Alleen DNS: geen domeinen (de daemon serveert zelf https op public_port), geen allocaties, geen relay of NPM.
     const dnsOnly = raw.role === "dns";
-    const input = dnsOnly ? { ...raw, supportsDomains: false, allocationPorts: "", httpRelayNodeId: null, maxRamMb: 0, maxDiskMb: 0 } : raw;
+    const input = dnsOnly ? { ...raw, supportsDomains: false, allocationPorts: "", httpRelayNodeId: null, npm: null, maxRamMb: 0, maxDiskMb: 0 } : raw;
     const fqdn = (input.fqdn?.trim() || suggestFqdn(input.name)).toLowerCase();
     if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(fqdn)) throw new TRPCError({ code: "BAD_REQUEST", message: "INVALID_FQDN" });
     const publicPort = input.supportsDomains ? 443 : (input.publicPort ?? 8443);
@@ -104,6 +102,9 @@ export const nodeMutations: Pick<Implementation["admin"]["nodes"], "create" | "u
       const [a] = await getDb().select().from(schema.nodes).where(eq(schema.nodes.id, relayId));
       assertRelayCandidate(a ?? null, null);
     }
+    if (input.npm && !input.supportsDomains) throw npmNotAllowed("a node behind Nginx Proxy Manager supports domains");
+    if (input.npm && relayId !== null) throw npmNotAllowed("choose either an HTTP(S) relay node or Nginx Proxy Manager");
+    const npm = input.npm ? npmColumns(input.npm, null) : {};
     const cf = await cloudflareFor(fqdn);
     const own = cf ? null : await ownZoneFor(fqdn);
     if (!input.supportsDomains && !cf) throw new TRPCError({ code: "BAD_REQUEST", message: "NO_DNS_PROVIDER: a node without domain support gets its certificate through a connected Cloudflare zone that covers the node domain" });
@@ -116,6 +117,7 @@ export const nodeMutations: Pick<Implementation["admin"]["nodes"], "create" | "u
           name: input.name.trim(), fqdn, daemonPort: input.daemonPort, sftpPort: input.sftpPort, maxRamMb: input.maxRamMb, maxDiskMb: input.maxDiskMb, s3TargetId: input.s3TargetId,
           tokenHash: t.tokenHash, tokenEnc: t.tokenEnc, isLocal: false, supportsDomains: input.supportsDomains, publicPort, role: dnsOnly ? "dns" : "full",
           httpRelayNodeId: relayId, relaySecretEnc: relayId !== null ? newRelaySecret() : null,
+          ...npm,
           joinState: "waiting", joinUpdatedAt: new Date(),
           joinOptions: { allocationIp: null, allocationPorts: ports, dnsMode: cf ? "cloudflare" : own ? "own_dns" : "manual", dnsDone: false, allocationsCreated: 0 },
         })
@@ -126,7 +128,7 @@ export const nodeMutations: Pick<Implementation["admin"]["nodes"], "create" | "u
     const { code, expiresAt } = await issueJoinCode(row.id);
     // De relay-node moet het node-domein al doorsturen voordat de node verbindt (certificaat, join-controle).
     if (relayId !== null) void pokeRelay([relayId]);
-    await logActivity({ action: "admin.node.create", userId: ctx.session!.userId, metadata: { id: row.id, name: row.name, fqdn: row.fqdn, join: true, supportsDomains: row.supportsDomains, httpRelayNodeId: relayId, role: row.role }, ip: ctx.ip, ctx });
+    await logActivity({ action: "admin.node.create", userId: ctx.session!.userId, metadata: { id: row.id, name: row.name, fqdn: row.fqdn, join: true, supportsDomains: row.supportsDomains, httpRelayNodeId: relayId, npm: npmLogMeta(input.npm), role: row.role }, ip: ctx.ip, ctx });
     return { node: nodeOut(row), joinCommand: joinCommand(code), expiresAt };
   },
 

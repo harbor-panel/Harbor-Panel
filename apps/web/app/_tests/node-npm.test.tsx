@@ -63,6 +63,39 @@ describe("admin: node achter Nginx Proxy Manager", () => {
     expect(screen.getByText(/Websockets en HTTP\/2 staan altijd aan/)).toBeTruthy();
   });
 
+  it("node toevoegen achter NPM: velden verplicht, geen relay-keuze, npm in de invoer", async () => {
+    const { bodies } = renderWithTrpc(<NodesAdmin />, admin);
+    await screen.findAllByTestId("node-card");
+    fireEvent.click(screen.getByRole("button", { name: /Add node/ }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "node9" } });
+    expect(screen.getByTestId("node-http-relay-select")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("node-behind-npm"));
+    expect(screen.queryByTestId("node-http-relay-select")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Add node$/ }));
+    expect(await screen.findByText(/Fill in the NPM admin URL, user and password/)).toBeTruthy();
+    expect(input(bodies, "admin.nodes.createJoin")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("NPM user (email)"), { target: { value: "npm@panel.test" } });
+    fireEvent.change(screen.getByLabelText("NPM password"), { target: { value: "geheim" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Add node$/ }));
+    await screen.findByTestId("join-command");
+    expect(input(bodies, "admin.nodes.createJoin")[0]).toMatchObject({
+      name: "node9", supportsDomains: true, httpRelayNodeId: null,
+      npm: { url: "http://127.0.0.1:81", email: "npm@panel.test", password: "geheim", forwardHost: null, forwardPort: null, ssl: "http", forceSsl: true },
+    });
+    await waitFor(() => expect(screen.getByTestId("node-npm-badge").textContent).toBe("Behind NPM"));
+  });
+
+  it("zonder domeinen of bij alleen DNS: geen NPM-keuze", async () => {
+    renderWithTrpc(<NodesAdmin />, admin);
+    await screen.findAllByTestId("node-card");
+    fireEvent.click(screen.getByRole("button", { name: /Add node/ }));
+    fireEvent.click(screen.getByTestId("node-supports-domains"));
+    expect(screen.queryByTestId("node-behind-npm")).toBeNull();
+    fireEvent.click(screen.getByTestId("node-supports-domains"));
+    fireEvent.click(screen.getByTestId("node-dns-only"));
+    expect(screen.queryByTestId("node-behind-npm")).toBeNull();
+  });
+
   it("badge op de nodekaart", async () => {
     renderWithTrpc(<NodesAdmin />, {
       ...admin,

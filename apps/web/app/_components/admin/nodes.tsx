@@ -23,7 +23,7 @@ import { formatBytes, formatMb } from "@/app/_lib/format";
 import { useT } from "@/app/_lib/i18n";
 import { NodeHttpRelay } from "./node-relay";
 import { NodeMaintenance } from "./node-maintenance";
-import { NodeNpm } from "./node-npm";
+import { NodeNpm, NpmFields, npmForm, npmInput, type NpmForm } from "./node-npm";
 import { NodeUpnp } from "./node-upnp";
 import { NodeDns } from "./node-dns";
 import { NodeChecks, NodeDnsPreview } from "./node-checks";
@@ -91,15 +91,21 @@ export function NodesAdmin() {
   const nodes = trpc.admin.nodes.list.useQuery();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  /** null = niet achter Nginx Proxy Manager. */
+  const [npm, setNpm] = useState<NpmForm | null>(null);
   const [touched, setTouched] = useState(false);
   const create = trpc.admin.nodes.createJoin.useMutation({
     onSuccess: () => {
       setOpen(false);
       setTouched(false);
+      setNpm(null); // geen wachtwoord in het formulier laten staan
       void utils.admin.nodes.list.invalidate();
     },
   });
-  const invalid = !form.name.trim() || (!!form.allocationPorts.trim() && !portsValid(form.allocationPorts));
+  const domains = form.supportsDomains && !form.dnsOnly;
+  const npmOn = domains ? npm : null;
+  const npmInvalid = !!npmOn && (!npmOn.url.trim() || !npmOn.email.trim() || !npmOn.password || (npmOn.ssl === "cloudflare" && !npmOn.cloudflareToken));
+  const invalid = npmInvalid || !form.name.trim() || (!!form.allocationPorts.trim() && !portsValid(form.allocationPorts));
   const num = (v: string) => Math.max(0, Math.trunc(Number(v) || 0));
   const relayCandidates = (nodes.data ?? []).filter((x) => x.role !== "dns" && x.supportsDomains && x.publicPort === 443 && x.httpRelayNodeId === null && x.httpMode !== "npm");
   const suggestion = `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "node"}.<panel domain>`;
@@ -136,14 +142,14 @@ export function NodesAdmin() {
                 e.preventDefault();
                 setTouched(true);
                 if (invalid) return;
-                const domains = form.supportsDomains && !form.dnsOnly;
                 create.mutate({
                   name: form.name.trim(),
                   fqdn: form.fqdn.trim() || undefined,
                   role: form.dnsOnly ? "dns" : "full",
                   supportsDomains: domains,
                   publicPort: domains ? undefined : num(form.publicPort),
-                  httpRelayNodeId: domains && form.httpRelay ? Number(form.httpRelay) : null,
+                  httpRelayNodeId: domains && !npmOn && form.httpRelay ? Number(form.httpRelay) : null,
+                  npm: npmOn ? npmInput(npmOn) : null,
                   allocationPorts: form.dnsOnly ? "" : form.allocationPorts.replace(/\s+/g, ""),
                   daemonPort: num(form.daemonPort),
                   sftpPort: num(form.sftpPort),
@@ -178,7 +184,21 @@ export function NodesAdmin() {
                 <p className="text-xs text-muted-foreground">{j.supportsHint}</p>
               </div>
               )}
-              {!form.dnsOnly && form.supportsDomains && relayCandidates.length > 0 && (
+              {domains && (npmOn || !form.httpRelay) && (
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <Checkbox checked={!!npmOn} onChange={(e) => setNpm(e.target.checked ? npmForm(null) : null)} data-testid="node-behind-npm" />
+                    {n.npm.enable}
+                  </label>
+                  <p className="text-xs text-muted-foreground">{n.npm.joinHint}</p>
+                  {npmOn && (
+                    <div className="space-y-3 rounded-md border border-border p-3" data-testid="node-npm-fields">
+                      <NpmFields idSuffix="new" form={npmOn} set={(patch) => setNpm({ ...npmOn, ...patch })} />
+                    </div>
+                  )}
+                </div>
+              )}
+              {domains && !npmOn && relayCandidates.length > 0 && (
                 <Field id="node-httpRelay" label={n.relay.via} hint={n.relay.joinHint}>
                   <Select id="node-httpRelay" value={form.httpRelay} onChange={(e) => setForm((f) => ({ ...f, httpRelay: e.target.value }))} data-testid="node-http-relay-select">
                     <option value="">{n.relay.own}</option>
@@ -221,13 +241,13 @@ export function NodesAdmin() {
                   ))}
                 </div>
               </details>
-              {touched && invalid && <p className="text-xs text-destructive">{n.required}</p>}
+              {touched && invalid && <p className="text-xs text-destructive">{npmInvalid ? n.npm.required : n.required}</p>}
               {create.error && <AdminError error={create.error} />}
               <div className="flex gap-2">
                 <Button type="submit" disabled={create.isPending}>
                   {create.isPending && <Spinner />} {j.submit}
                 </Button>
-                <Button variant="ghost" onClick={() => (setOpen(false), create.reset())}>
+                <Button variant="ghost" onClick={() => (setOpen(false), setNpm(null), create.reset())}>
                   {t.common.cancel}
                 </Button>
               </div>

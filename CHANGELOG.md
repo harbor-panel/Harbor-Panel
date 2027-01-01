@@ -6,6 +6,12 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+### Added
+
+- **Add a node behind Nginx Proxy Manager in one go** (Admin › Nodes › **Add node** › **Run behind Nginx Proxy Manager**): enter the
+  NPM login while creating the node, and the install command sets it up behind NPM right away. `admin.nodes.createJoin` takes an
+  optional `npm`.
+
 ## [0.15.9] - 2026-12-15
 
 ### Added

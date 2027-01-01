@@ -2,7 +2,7 @@
 /** Admin → Node: achter Nginx Proxy Manager (NPM bezit 80/443 en SSL; de daemon beheert daar de proxy hosts). */
 import { AlertTriangle, PlugZap, Shield } from "lucide-react";
 import { useState } from "react";
-import type { Node, NodeNpmStatus, NpmSslMode } from "@panel/api";
+import type { Node, NodeNpmInput, NodeNpmStatus, NpmSslMode } from "@panel/api";
 import { trpc } from "@/lib/trpc";
 import { CopyButton } from "@/app/_components/copy-button";
 import { Alert, AlertDescription, AlertTitle } from "@/app/_components/ui/alert";
@@ -17,27 +17,80 @@ import { Spinner } from "@/app/_components/ui/spinner";
 import { useT } from "@/app/_lib/i18n";
 import { AdminError, Field } from "./nodes";
 
-type Form = { url: string; email: string; password: string; forwardHost: string; forwardPort: string; ssl: NpmSslMode; cloudflareToken: string; forceSsl: boolean };
+export type NpmForm = { url: string; email: string; password: string; forwardHost: string; forwardPort: string; ssl: NpmSslMode; cloudflareToken: string; forceSsl: boolean };
 
-const fromStatus = (s: NodeNpmStatus): Form => ({
-  url: s.settings?.url ?? "http://127.0.0.1:81",
-  email: s.settings?.email ?? "",
+export const npmForm = (s: NodeNpmStatus["settings"]): NpmForm => ({
+  url: s?.url ?? "http://127.0.0.1:81",
+  email: s?.email ?? "",
   password: "",
-  forwardHost: s.settings?.forwardHost ?? "",
-  forwardPort: s.settings?.forwardPort ? String(s.settings.forwardPort) : "",
-  ssl: s.settings?.ssl ?? "http",
+  forwardHost: s?.forwardHost ?? "",
+  forwardPort: s?.forwardPort ? String(s.forwardPort) : "",
+  ssl: s?.ssl ?? "http",
   cloudflareToken: "",
-  forceSsl: s.settings?.forceSsl ?? true,
+  forceSsl: s?.forceSsl ?? true,
+});
+
+/** Formulier naar invoer; lege geheimen gaan niet mee. */
+export const npmInput = (f: NpmForm): NodeNpmInput => ({
+  url: f.url.trim(),
+  email: f.email.trim(),
+  ...(f.password ? { password: f.password } : {}),
+  forwardHost: f.forwardHost.trim() || null,
+  forwardPort: f.forwardPort ? Number(f.forwardPort) : null,
+  ssl: f.ssl,
+  ...(f.cloudflareToken ? { cloudflareToken: f.cloudflareToken } : {}),
+  forceSsl: f.forceSsl,
 });
 
 const stateVariant = (state: string) => (state === "ok" ? "success" : state === "unconfigured" ? "secondary" : "destructive");
+
+/** De NPM-velden; ook in het formulier "Node toevoegen". `saved`: welke geheimen al bewaard zijn. */
+export function NpmFields({ idSuffix, form, set, saved }: { idSuffix: string; form: NpmForm; set: (patch: Partial<NpmForm>) => void; saved?: NodeNpmStatus["settings"] }) {
+  const m = useT().admin.nodes.npm;
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={`npm-url-${idSuffix}`} label={m.url} hint={m.urlHint}>
+          <Input id={`npm-url-${idSuffix}`} value={form.url} onChange={(e) => set({ url: e.target.value })} placeholder="http://127.0.0.1:81" />
+        </Field>
+        <Field id={`npm-email-${idSuffix}`} label={m.email} hint={m.emailHint}>
+          <Input id={`npm-email-${idSuffix}`} type="email" autoComplete="off" value={form.email} onChange={(e) => set({ email: e.target.value })} />
+        </Field>
+        <Field id={`npm-password-${idSuffix}`} label={m.password} hint={saved?.hasPassword ? m.passwordKeep : undefined}>
+          <Input id={`npm-password-${idSuffix}`} type="password" autoComplete="new-password" value={form.password} onChange={(e) => set({ password: e.target.value })} placeholder={saved?.hasPassword ? "••••••••" : ""} />
+        </Field>
+        <Field id={`npm-ssl-${idSuffix}`} label={m.ssl}>
+          <Select id={`npm-ssl-${idSuffix}`} value={form.ssl} onChange={(e) => set({ ssl: e.target.value as NpmSslMode })}>
+            <option value="http">{m.sslHttp}</option>
+            <option value="cloudflare">{m.sslCloudflare}</option>
+          </Select>
+        </Field>
+        {form.ssl === "cloudflare" && (
+          <Field id={`npm-cf-${idSuffix}`} label={m.cloudflareToken} hint={saved?.hasCloudflareToken ? m.passwordKeep : m.cloudflareHint}>
+            <Input id={`npm-cf-${idSuffix}`} type="password" autoComplete="off" value={form.cloudflareToken} onChange={(e) => set({ cloudflareToken: e.target.value })} placeholder={saved?.hasCloudflareToken ? "••••••••" : ""} />
+          </Field>
+        )}
+        <Field id={`npm-fwd-${idSuffix}`} label={m.forward} hint={m.forwardHint}>
+          <div className="flex gap-2">
+            <Input id={`npm-fwd-${idSuffix}`} value={form.forwardHost} onChange={(e) => set({ forwardHost: e.target.value })} placeholder="172.17.0.1" />
+            <Input aria-label={m.forwardPort} className="w-28" inputMode="numeric" value={form.forwardPort} onChange={(e) => set({ forwardPort: e.target.value.replace(/\D/g, "") })} placeholder="8081" />
+          </div>
+        </Field>
+      </div>
+      <label className="flex items-center gap-2">
+        <Checkbox checked={form.forceSsl} onChange={(e) => set({ forceSsl: e.target.checked })} /> {m.forceSsl}
+      </label>
+      <p className="text-xs text-muted-foreground">{m.alwaysOn}</p>
+    </>
+  );
+}
 
 export function NodeNpm({ node }: { node: Node }) {
   const t = useT();
   const m = t.admin.nodes.npm;
   const utils = trpc.useUtils();
   const st = trpc.admin.nodes.npmStatus.useQuery({ id: node.id }, { refetchInterval: 15_000 });
-  const [form, setForm] = useState<Form | null>(null);
+  const [form, setForm] = useState<NpmForm | null>(null);
   const done = () => {
     setForm(null);
     void utils.admin.nodes.npmStatus.invalidate({ id: node.id });
@@ -51,26 +104,13 @@ export function NodeNpm({ node }: { node: Node }) {
   const s = st.data;
   const enabled = s.settings !== null;
   const relayed = node.httpRelayNodeId !== null;
-  const f = form ?? fromStatus(s);
+  const f = form ?? npmForm(s.settings);
   const editing = form !== null;
-  const set = (patch: Partial<Form>) => setForm({ ...f, ...patch });
+  const set = (patch: Partial<NpmForm>) => setForm({ ...f, ...patch });
   const r = s.report;
   const needsMode = enabled && r !== null && r.httpMode !== null && r.httpMode !== "npm";
 
-  const submit = () =>
-    save.mutate({
-      id: node.id,
-      settings: {
-        url: f.url.trim(),
-        email: f.email.trim(),
-        ...(f.password ? { password: f.password } : {}),
-        forwardHost: f.forwardHost.trim() || null,
-        forwardPort: f.forwardPort ? Number(f.forwardPort) : null,
-        ssl: f.ssl,
-        ...(f.cloudflareToken ? { cloudflareToken: f.cloudflareToken } : {}),
-        forceSsl: f.forceSsl,
-      },
-    });
+  const submit = () => save.mutate({ id: node.id, settings: npmInput(f) });
 
   return (
     <Card data-testid="node-npm">
@@ -90,43 +130,12 @@ export function NodeNpm({ node }: { node: Node }) {
         {relayed ? (
           <p className="text-muted-foreground">{m.relayNote}</p>
         ) : !enabled && !editing ? (
-          <Button variant="outline" onClick={() => setForm(fromStatus(s))} data-testid="npm-enable">
+          <Button variant="outline" onClick={() => setForm(npmForm(s.settings))} data-testid="npm-enable">
             {m.enable}
           </Button>
         ) : (
           <div className="space-y-3" data-testid="npm-form">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field id={`npm-url-${node.id}`} label={m.url} hint={m.urlHint}>
-                <Input id={`npm-url-${node.id}`} value={f.url} onChange={(e) => set({ url: e.target.value })} placeholder="http://127.0.0.1:81" />
-              </Field>
-              <Field id={`npm-email-${node.id}`} label={m.email} hint={m.emailHint}>
-                <Input id={`npm-email-${node.id}`} type="email" autoComplete="off" value={f.email} onChange={(e) => set({ email: e.target.value })} />
-              </Field>
-              <Field id={`npm-password-${node.id}`} label={m.password} hint={s.settings?.hasPassword ? m.passwordKeep : undefined}>
-                <Input id={`npm-password-${node.id}`} type="password" autoComplete="new-password" value={f.password} onChange={(e) => set({ password: e.target.value })} placeholder={s.settings?.hasPassword ? "••••••••" : ""} />
-              </Field>
-              <Field id={`npm-ssl-${node.id}`} label={m.ssl}>
-                <Select id={`npm-ssl-${node.id}`} value={f.ssl} onChange={(e) => set({ ssl: e.target.value as NpmSslMode })}>
-                  <option value="http">{m.sslHttp}</option>
-                  <option value="cloudflare">{m.sslCloudflare}</option>
-                </Select>
-              </Field>
-              {f.ssl === "cloudflare" && (
-                <Field id={`npm-cf-${node.id}`} label={m.cloudflareToken} hint={s.settings?.hasCloudflareToken ? m.passwordKeep : m.cloudflareHint}>
-                  <Input id={`npm-cf-${node.id}`} type="password" autoComplete="off" value={f.cloudflareToken} onChange={(e) => set({ cloudflareToken: e.target.value })} placeholder={s.settings?.hasCloudflareToken ? "••••••••" : ""} />
-                </Field>
-              )}
-              <Field id={`npm-fwd-${node.id}`} label={m.forward} hint={m.forwardHint}>
-                <div className="flex gap-2">
-                  <Input id={`npm-fwd-${node.id}`} value={f.forwardHost} onChange={(e) => set({ forwardHost: e.target.value })} placeholder="172.17.0.1" />
-                  <Input aria-label={m.forwardPort} className="w-28" inputMode="numeric" value={f.forwardPort} onChange={(e) => set({ forwardPort: e.target.value.replace(/\D/g, "") })} placeholder="8081" />
-                </div>
-              </Field>
-            </div>
-            <label className="flex items-center gap-2">
-              <Checkbox checked={f.forceSsl} onChange={(e) => set({ forceSsl: e.target.checked })} /> {m.forceSsl}
-            </label>
-            <p className="text-xs text-muted-foreground">{m.alwaysOn}</p>
+            <NpmFields idSuffix={String(node.id)} form={f} set={set} saved={s.settings} />
             <div className="flex flex-wrap gap-2">
               <Button onClick={submit} disabled={save.isPending || !f.url || !f.email} data-testid="npm-save">
                 {save.isPending && <Spinner />} {m.save}

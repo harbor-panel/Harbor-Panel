@@ -405,9 +405,10 @@ Setting it up on a remote node:
    curl -fsSL https://panel.example.com/join | sudo bash -s -- --http-mode npm    # back: --http-mode direct
    ```
 
-   A new node can be joined straight into this mode: set NPM on the node card before running the join command (the panel then
-   answers `http_mode=npm`), or append `--http-mode npm` to the join command. `--npm-caddy-addr HOST:PORT` picks another address for
-   Caddy; for `deploy/install.sh --node-only` set `HTTP_MODE=npm` (and optionally `NPM_CADDY_ADDR`). Only the SFTP port is opened in
+   A new node can be joined straight into this mode: tick **Run behind Nginx Proxy Manager** and fill in the NPM login while adding
+   the node (**Admin, Nodes, Add node**); the normal join command then does the rest and step 2 is not needed (the panel answers
+   `http_mode=npm`). Test the connection on the node card once the node is online. You can also append
+   `--http-mode npm` to the join command. `--npm-caddy-addr HOST:PORT` picks another address for Caddy; for `deploy/install.sh --node-only` set `HTTP_MODE=npm` (and optionally `NPM_CADDY_ADDR`). Only the SFTP port is opened in
    ufw; 80/443 belong to NPM.
 3. The card and the dashboard show the state the node reports: connected (with the NPM version and the number of proxy hosts),
    login failed, unreachable, conflicts, or that the node still runs Caddy in another mode. DNS of the domains points to the

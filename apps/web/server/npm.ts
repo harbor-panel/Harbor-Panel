@@ -66,7 +66,33 @@ export function npmStatus(n: NodeRow): NodeNpmStatus {
   };
 }
 
-const notAllowed = (why: string) => new TRPCError({ code: "BAD_REQUEST", message: `NPM_NOT_ALLOWED: ${why}` });
+export const notAllowed = (why: string) => new TRPCError({ code: "BAD_REQUEST", message: `NPM_NOT_ALLOWED: ${why}` });
+
+type NpmColumns = Pick<NodeRow, "npmSettings" | "npmPasswordEnc" | "npmCloudflareTokenEnc">;
+
+/** Kolommen voor deze instellingen (geheimen versleuteld); ontbrekende geheimen komen uit `current` (nieuwe node: null). */
+export function npmColumns(input: NodeNpmInput, current: NpmColumns | null) {
+  const passwordEnc = input.password ? encrypt(input.password) : (current?.npmPasswordEnc ?? null);
+  if (!passwordEnc) throw new TRPCError({ code: "BAD_REQUEST", message: "NPM_PASSWORD_REQUIRED" });
+  const cfEnc = input.cloudflareToken === undefined ? (current?.npmCloudflareTokenEnc ?? null) : input.cloudflareToken === "" ? null : encrypt(input.cloudflareToken);
+  if (input.ssl === "cloudflare" && !cfEnc) throw new TRPCError({ code: "BAD_REQUEST", message: "CLOUDFLARE_TOKEN_REQUIRED" });
+  return {
+    npmSettings: {
+      url: input.url.replace(/\/$/, ""),
+      email: input.email,
+      forwardHost: input.forwardHost,
+      forwardPort: input.forwardPort,
+      ssl: input.ssl,
+      forceSsl: input.forceSsl,
+    },
+    npmPasswordEnc: passwordEnc,
+    npmCloudflareTokenEnc: cfEnc,
+  };
+}
+
+/** Voor het activiteitenlog: nooit geheimen. */
+export const npmLogMeta = (s: NodeNpmInput | null) =>
+  s ? { url: s.url, email: s.email, ssl: s.ssl, forceSsl: s.forceSsl, forwardHost: s.forwardHost, forwardPort: s.forwardPort, passwordChanged: !!s.password } : null;
 
 /** admin.nodes.setNpm; null = terug naar direct (Caddy op 80/443). */
 export async function setNpm(n: NodeRow, input: NodeNpmInput | null): Promise<NodeRow> {
@@ -83,23 +109,12 @@ export async function setNpm(n: NodeRow, input: NodeNpmInput | null): Promise<No
   if (n.httpRelayNodeId) throw notAllowed("this node runs its HTTP(S) through a relay node; switch the relay off first");
   const [client] = await db.select({ id: schema.nodes.id }).from(schema.nodes).where(eq(schema.nodes.httpRelayNodeId, n.id)).limit(1);
   if (client) throw notAllowed("other nodes relay their HTTP(S) through this node");
-  const passwordEnc = input.password ? encrypt(input.password) : n.npmPasswordEnc;
-  if (!passwordEnc) throw new TRPCError({ code: "BAD_REQUEST", message: "NPM_PASSWORD_REQUIRED" });
-  const cfEnc = input.cloudflareToken === undefined ? n.npmCloudflareTokenEnc : input.cloudflareToken === "" ? null : encrypt(input.cloudflareToken);
-  if (input.ssl === "cloudflare" && !cfEnc) throw new TRPCError({ code: "BAD_REQUEST", message: "CLOUDFLARE_TOKEN_REQUIRED" });
-  const settings = {
-    url: input.url.replace(/\/$/, ""),
-    email: input.email,
-    forwardHost: input.forwardHost,
-    forwardPort: input.forwardPort,
-    ssl: input.ssl,
-    forceSsl: input.forceSsl,
-  };
-  const changed = JSON.stringify(settings) !== JSON.stringify(n.npmSettings) || passwordEnc !== n.npmPasswordEnc || cfEnc !== n.npmCloudflareTokenEnc;
+  const cols = npmColumns(input, n);
+  const changed = JSON.stringify(cols.npmSettings) !== JSON.stringify(n.npmSettings) || cols.npmPasswordEnc !== n.npmPasswordEnc || cols.npmCloudflareTokenEnc !== n.npmCloudflareTokenEnc;
   const [row] = (await db
     .update(schema.nodes)
     // Achter NPM heeft de node domeinondersteuning en is hij op 443 bereikbaar (via NPM).
-    .set({ npmSettings: settings, npmPasswordEnc: passwordEnc, npmCloudflareTokenEnc: cfEnc, supportsDomains: true, publicPort: 443, ...(changed ? { npmStatus: null } : {}) })
+    .set({ ...cols, supportsDomains: true, publicPort: 443, ...(changed ? { npmStatus: null } : {}) })
     .where(eq(schema.nodes.id, n.id))
     .returning()) as [NodeRow];
   return row;
