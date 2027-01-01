@@ -16,8 +16,8 @@ RUN --mount=type=bind,from=composer,source=/usr/bin/composer,target=/usr/local/b
     apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git unzip \
  && COMPOSER_ALLOW_SUPERUSER=1 composer --working-dir=/var/www/html update \
-      twig/twig:3.31.1 paragonie/sodium_compat:1.25.0 \
-      symfony/cache:5.4.57 symfony/expression-language:5.4.57 symfony/process:5.4.54 \
+      twig/twig:3.32.1 paragonie/sodium_compat:1.25.0 \
+      symfony/cache:5.4.59 symfony/expression-language:5.4.59 symfony/process:5.4.54 \
       symfony/config:5.4.56 symfony/filesystem:5.4.56 \
       --with-all-dependencies --minimal-changes --no-dev --no-plugins --no-scripts --no-interaction
 
