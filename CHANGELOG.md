@@ -6,6 +6,13 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.11] - 2027-01-01
+
+### Security
+
+- phpMyAdmin image: Twig 3.32.1, symfony/cache 5.4.59 and symfony/expression-language 5.4.59, which fix published vulnerabilities.
+  The image of 0.15.10 could not be built with the old versions, so that release has no images or binaries; use this one.
+
 ## [0.15.10] - 2027-01-01
 
 ### Added
