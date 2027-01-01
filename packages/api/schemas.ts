@@ -1483,6 +1483,11 @@ export const NodeJoinInput = z.object({
   /** HTTP(S) via deze node (die zelf 80/443 heeft): de nieuwe node heeft geen 80/443 nodig. Vereist supportsDomains. */
   httpRelayNodeId: Id.nullable().default(null),
   /**
+   * Meteen achter Nginx Proxy Manager: het join-script zet Caddy dan direct in HTTP_MODE=npm. null = niet. Wachtwoord
+   * verplicht. Vereist supportsDomains; niet samen met httpRelayNodeId. Genegeerd bij role=dns.
+   */
+  npm: NodeNpmInput.nullable().default(null),
+  /**
    * dns = een machine die alleen DNS-server is (join.sh --dns-only): geen domeinen (public_port standaard 8443), geen
    * allocaties, geen relay; hij wordt meteen als secundaire nameserver aangemeld.
    */

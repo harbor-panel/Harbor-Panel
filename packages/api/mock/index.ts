@@ -1230,9 +1230,13 @@ export function createMock(): Implementation {
           const n: s.Node = {
             id: id(), name: input.name, fqdn: input.fqdn ?? `${input.name}.panel.test`, daemonPort: input.daemonPort, sftpPort: input.sftpPort, maxRamMb: input.maxRamMb, maxDiskMb: input.maxDiskMb,
             s3TargetId: input.s3TargetId, diskQuotaMode: null, isLocal: false, supportsDomains: input.supportsDomains, publicPort: input.publicPort ?? (input.supportsDomains ? 443 : 8443), publicIp: null, joinState: "waiting",
-            httpRelayNodeId: input.httpRelayNodeId, httpMode: input.httpRelayNodeId ? "relay" : "direct", role: input.role,
+            httpRelayNodeId: input.httpRelayNodeId, httpMode: input.npm ? "npm" : input.httpRelayNodeId ? "relay" : "direct", role: input.role,
           };
           db.nodes.push(n);
+          if (input.npm) {
+            const { password, cloudflareToken, ...rest } = input.npm;
+            npmMock.set(n.id, { ...rest, hasPassword: !!password, hasCloudflareToken: !!cloudflareToken });
+          }
           return { node: n, joinCommand: "curl -fsSL https://panel.test/join | sudo bash -s -- mock-join-code", expiresAt: new Date(Date.now() + 3_600_000) };
         },
         joinCommand: () => ({ joinCommand: "curl -fsSL https://panel.test/join | sudo bash -s -- mock-join-code-2", expiresAt: new Date(Date.now() + 3_600_000) }),

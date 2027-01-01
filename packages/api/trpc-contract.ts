@@ -1400,6 +1400,8 @@ export const contract = {
       /**
        * Node toevoegen met een eenmalige join-code: `curl -fsSL https://<PANEL_DOMAIN>/join | sudo bash -s -- <code>`.
        * Het echte node-token staat niet in het commando. De code is 1 uur geldig en eenmalig.
+       * Met `npm` staat de node meteen achter Nginx Proxy Manager; fouten zoals bij setNpm (NPM_NOT_ALLOWED,
+       * NPM_PASSWORD_REQUIRED, CLOUDFLARE_TOKEN_REQUIRED), er wordt dan geen node aangemaakt.
        */
       createJoin: mutation("admin", s.NodeJoinInput, z.object({ node: s.Node, joinCommand: z.string(), expiresAt: z.date() })),
       /** Nieuwe join-code voor een node die nog niet klaar is (vervangt eerdere codes). */
