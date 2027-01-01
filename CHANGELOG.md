@@ -6,6 +6,8 @@ All notable changes to Harbor Panel (called BSSG Panel up to 0.8.x) are document
 
 ## [Unreleased]
 
+## [0.15.10] - 2027-01-01
+
 ### Added
 
 - **Add a node behind Nginx Proxy Manager in one go** (Admin › Nodes › **Add node** › **Run behind Nginx Proxy Manager**): enter the
